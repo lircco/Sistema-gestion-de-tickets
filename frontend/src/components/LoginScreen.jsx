@@ -45,12 +45,14 @@ function RoleCard({ active, onClick, icon, label }) {
       onClick={onClick}
       sx={{
         flex: 1,
+        minWidth: 0,
         cursor: "pointer",
         border: "2px solid",
         borderColor: active ? "primary.main" : "divider",
         bgcolor: active ? "action.selected" : "background.paper",
         borderRadius: 2,
-        py: 1.8,
+        py: { xs: 1.2, sm: 1.8 },
+        px: 0.5,
         textAlign: "center",
         transition: "all .2s",
         "&:hover": { borderColor: "primary.main" },
@@ -277,7 +279,9 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        p: 2,
+        px: { xs: 1.5, sm: 2 },
+        pt: { xs: 8, sm: 3 },
+        pb: { xs: 3, sm: 3 },
         background: (theme) =>
           theme.palette.mode === "dark"
             ? "linear-gradient(135deg,#0f172a 0%,#0f172a 55%,#172033 55%,#172033 100%)"
@@ -293,6 +297,7 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
               position: "fixed",
               top: 16,
               right: 16,
+              zIndex: (theme) => theme.zIndex.appBar,
               bgcolor: "background.paper",
               boxShadow: 1,
               "&:hover": { bgcolor: "background.paper" },
@@ -303,7 +308,7 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
         </Tooltip>
       )}
       <Stack spacing={3} sx={{ alignItems: "center", width: "100%", maxWidth: 460 }}>
-        <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+        <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>
           <Box
             sx={{
               width: 64,
@@ -322,22 +327,34 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
               <SchoolIcon />
             </Avatar>
           </Box>
-          <Typography variant="h4" sx={{ color: "primary.main" }}>
+          <Typography
+            variant="h4"
+            sx={{ color: "primary.main", fontSize: { xs: "1.75rem", sm: "2.125rem" } }}
+          >
             UnrafTickets
           </Typography>
           <Typography
-            sx={{ color: "text.secondary", fontSize: 12, letterSpacing: 2, fontWeight: 600 }}
+            sx={{
+              color: "text.secondary",
+              fontSize: { xs: 11, sm: 12 },
+              letterSpacing: { xs: 1.2, sm: 2 },
+              fontWeight: 600,
+              textAlign: "center",
+            }}
           >
             SOPORTE TÉCNICO INSTITUCIONAL
           </Typography>
         </Stack>
 
-        <Card sx={{ width: "100%", p: 3, boxShadow: "0 10px 40px rgba(0,0,0,0.06)" }}>
-          <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
+        <Card
+          sx={{ width: "100%", p: { xs: 2, sm: 3 }, boxShadow: "0 10px 40px rgba(0,0,0,0.06)" }}
+        >
+          <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} sx={{ mb: 2 }}>
             <Button
               fullWidth
               variant={tab === 0 ? "contained" : "outlined"}
               onClick={() => handleTabChange(0)}
+              sx={{ px: { xs: 1, sm: 2 }, fontSize: { xs: 12, sm: 14 } }}
             >
               INICIAR SESIÓN
             </Button>
@@ -345,13 +362,14 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
               fullWidth
               variant={tab === 1 ? "contained" : "outlined"}
               onClick={() => handleTabChange(1)}
+              sx={{ px: { xs: 1, sm: 2 }, fontSize: { xs: 12, sm: 14 } }}
             >
               REGISTRARSE
             </Button>
           </Stack>
 
           <Box component="form" onSubmit={handleSubmit}>
-            <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
+            <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} sx={{ mb: 2 }}>
               <RoleCard
                 active={role === "alumno"}
                 onClick={() => handleRoleChange("alumno")}
@@ -375,7 +393,7 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
             </Stack>
 
             {tab === 1 && (
-              <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
                 <Box sx={{ flex: 1 }}>
                   <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Nombre</Typography>
                   <TextField
@@ -491,8 +509,34 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
               </>
             )}
 
-            <Box sx={{ position: "relative", mb: tab === 1 ? 2 : 3 }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>Contraseña</Typography>
+            <Box sx={{ mb: tab === 1 ? 2 : 3 }}>
+              <Stack
+                direction="row"
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: "baseline",
+                  flexWrap: "wrap",
+                  gap: 0.5,
+                  mb: 0.5,
+                }}
+              >
+                <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Contraseña</Typography>
+                {tab === 0 && (
+                  <Link
+                    href="#"
+                    onClick={handleOpenModal}
+                    sx={{
+                      fontSize: 12,
+                      color: "primary.main",
+                      cursor: "pointer",
+                      textDecoration: "none",
+                      "&:hover": { textDecoration: "underline" },
+                    }}
+                  >
+                    ¿Olvidó su contraseña?
+                  </Link>
+                )}
+              </Stack>
               <TextField
                 fullWidth
                 type={show ? "text" : "password"}
@@ -517,24 +561,6 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
                   },
                 }}
               />
-              {tab === 0 && (
-                <Link
-                  href="#"
-                  onClick={handleOpenModal}
-                  sx={{
-                    position: "absolute",
-                    top: 0,
-                    right: 0,
-                    fontSize: 12,
-                    color: "primary.main",
-                    cursor: "pointer",
-                    textDecoration: "none",
-                    "&:hover": { textDecoration: "underline" },
-                  }}
-                >
-                  ¿Olvidó su contraseña?
-                </Link>
-              )}
             </Box>
 
             {tab === 1 && (
@@ -586,7 +612,12 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
               variant="contained"
               size="large"
               disabled={loading}
-              sx={{ py: 1.4, fontWeight: 700, letterSpacing: 1 }}
+              sx={{
+                py: 1.4,
+                fontWeight: 700,
+                fontSize: { xs: 13, sm: 14 },
+                letterSpacing: { xs: 0.5, sm: 1 },
+              }}
             >
               {tab === 1
                 ? "CREAR CUENTA"
@@ -599,7 +630,7 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
           </Box>
         </Card>
 
-        <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
+        <Typography sx={{ fontSize: 13, color: "text.secondary", textAlign: "center" }}>
           ¿Necesita ayuda inmediata?{" "}
           <Link
             href="#"

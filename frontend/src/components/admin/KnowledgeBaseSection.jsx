@@ -371,7 +371,10 @@ function KnowledgeBaseContent() {
         }}
       >
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800 }}>
+          <Typography
+            variant="h4"
+            sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", sm: "2.125rem" } }}
+          >
             Base de Conocimiento
           </Typography>
           <Typography sx={{ color: "text.secondary", mt: 0.5 }}>
@@ -456,7 +459,7 @@ function KnowledgeBaseContent() {
 
       {/* ARTICLES GRID */}
       {filteredArticles.length === 0 ? (
-        <Paper sx={{ p: 6, textAlign: "center", borderRadius: 2 }}>
+        <Paper sx={{ p: { xs: 3, sm: 6 }, textAlign: "center", borderRadius: 2 }}>
           <HelpOutlineOutlined sx={{ fontSize: 48, color: "text.secondary", mb: 1.5 }} />
           <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5 }}>
             No se encontraron artículos
@@ -497,7 +500,7 @@ function KnowledgeBaseContent() {
                 elevation={1}
                 className="flex flex-col h-full transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
                 sx={{
-                  p: 3,
+                  p: { xs: 2, sm: 3 },
                   display: "flex",
                   flexDirection: "column",
                   height: "100%",
@@ -595,22 +598,27 @@ function KnowledgeBaseContent() {
         fullWidth
         slotProps={{
           paper: {
-            sx: { borderRadius: 3, p: 1 },
+            sx: {
+              borderRadius: 3,
+              p: { xs: 0, sm: 1 },
+              m: { xs: 1.5, sm: 4 },
+              width: { xs: "calc(100% - 24px)", sm: "100%" },
+            },
           },
         }}
       >
         {activeArticle && (
           <>
-            <DialogTitle sx={{ pb: 1 }}>
+            <DialogTitle sx={{ pb: 1, px: { xs: 2, sm: 3 } }}>
               <Box
                 sx={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "flex-start",
-                  gap: 2,
+                  gap: 1.5,
                 }}
               >
-                <Box>
+                <Box sx={{ minWidth: 0 }}>
                   <Box sx={{ mb: 1 }}>
                     <Chip
                       size="small"
@@ -619,7 +627,14 @@ function KnowledgeBaseContent() {
                       sx={{ fontWeight: 700 }}
                     />
                   </Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800 }}>
+                  <Typography
+                    variant="h5"
+                    sx={{
+                      fontWeight: 800,
+                      fontSize: { xs: "1.2rem", sm: "1.5rem" },
+                      overflowWrap: "anywhere",
+                    }}
+                  >
                     {activeArticle.titulo}
                   </Typography>
                 </Box>
@@ -627,6 +642,7 @@ function KnowledgeBaseContent() {
                   onClick={() => setReaderOpen(false)}
                   size="small"
                   aria-label="Cerrar diálogo"
+                  sx={{ flexShrink: 0 }}
                 >
                   <CloseOutlined />
                 </IconButton>
@@ -635,7 +651,7 @@ function KnowledgeBaseContent() {
 
             <Divider />
 
-            <DialogContent sx={{ py: 3 }}>
+            <DialogContent sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, sm: 3 } }}>
               {activeArticle.resumen && (
                 <Alert severity="info" sx={{ mb: 3, borderRadius: 2 }}>
                   {activeArticle.resumen}
@@ -649,8 +665,22 @@ function KnowledgeBaseContent() {
 
             <Divider />
 
-            <DialogActions sx={{ px: 3, py: 2, justifyContent: "space-between" }}>
-              <Stack direction="row" spacing={1}>
+            <DialogActions
+              sx={{
+                px: { xs: 2, sm: 3 },
+                py: 2,
+                flexDirection: { xs: "column-reverse", sm: "row" },
+                alignItems: { xs: "stretch", sm: "center" },
+                justifyContent: "space-between",
+                gap: 1.5,
+              }}
+            >
+              <Stack
+                direction="row"
+                useFlexGap
+                spacing={1}
+                sx={{ flexWrap: "wrap", justifyContent: { xs: "center", sm: "flex-start" } }}
+              >
                 <Button
                   size="small"
                   variant="outlined"
@@ -668,7 +698,11 @@ function KnowledgeBaseContent() {
                   Me resultó útil
                 </Button>
               </Stack>
-              <Button variant="contained" onClick={() => setReaderOpen(false)}>
+              <Button
+                variant="contained"
+                onClick={() => setReaderOpen(false)}
+                sx={{ width: { xs: "100%", sm: "auto" }, ml: "0 !important" }}
+              >
                 Cerrar
               </Button>
             </DialogActions>

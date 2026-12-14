@@ -32,6 +32,7 @@ import {
   LogoutOutlined,
   SchoolOutlined,
   DeleteSweepOutlined,
+  CloseOutlined,
 } from "@mui/icons-material";
 
 function SideAction({ icon, label, danger, onClick }) {
@@ -72,7 +73,9 @@ export default function AppShell({
   children,
 }) {
   const isMobile = useMediaQuery("(max-width:900px)");
+  const isXs = useMediaQuery("(max-width:599.95px)");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [notifAnchor, setNotifAnchor] = useState(null);
 
   const handleNotifOpen = (event) => setNotifAnchor(event.currentTarget);
@@ -222,7 +225,15 @@ export default function AppShell({
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
+    <Box
+      sx={{
+        display: "flex",
+        minHeight: "100vh",
+        width: "100%",
+        overflowX: "clip",
+        bgcolor: "background.default",
+      }}
+    >
       {!isMobile && (
         <Box
           sx={{
@@ -256,157 +267,256 @@ export default function AppShell({
             borderColor: "divider",
             display: "flex",
             alignItems: "center",
-            px: { xs: 1.5, md: 3 },
-            gap: { xs: 1, md: 2 },
+            px: { xs: 1, sm: 2, md: 3 },
+            gap: { xs: 0.5, sm: 1.5, md: 2 },
           }}
         >
-          {isMobile && (
-            <IconButton onClick={() => setMobileOpen(true)}>
-              <MenuOutlined />
-            </IconButton>
-          )}
-          <TextField
-            placeholder="Buscar ticket por ID o asunto..."
-            size="small"
-            value={searchValue}
-            onChange={(e) => onSearchChange?.(e.target.value)}
-            sx={{
-              flex: 1,
-              maxWidth: 420,
-              display: { xs: "none", sm: "flex" },
-              "& .MuiOutlinedInput-root": { bgcolor: "action.hover" },
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchOutlined sx={{ color: "#9aa4b2" }} />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <Box sx={{ flex: 1 }} />
-          <Tooltip title={mode === "dark" ? "Modo claro" : "Modo oscuro"}>
-            <IconButton onClick={onToggleMode}>
-              {mode === "dark" ? <LightModeOutlined /> : <DarkModeOutlined />}
-            </IconButton>
-          </Tooltip>
-
-          {/* CAMPANITA */}
-          <IconButton onClick={handleOpenMenu}>
-            <Badge badgeContent={unreadCount} color="error">
-              <NotificationsNoneOutlined />
-            </Badge>
-          </IconButton>
-
-          {/* MENÚ FLOTANTE DE NOTIFICACIONES */}
-          <Menu
-            anchorEl={anchorEl}
-            open={openMenu}
-            onClose={handleCloseMenu}
-            disableScrollLock
-            PaperProps={{
-              sx: {
-                width: 340,
-                maxHeight: 420,
-                mt: 1.5,
-                borderRadius: 2,
-                boxShadow: "0px 4px 20px rgba(0,0,0,0.08)",
-              },
-            }}
-            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-            transformOrigin={{ vertical: "top", horizontal: "right" }}
-          >
-            <Box
+          {isXs && mobileSearchOpen ? (
+            <TextField
+              autoFocus
+              placeholder="Buscar ticket por ID o asunto..."
+              size="small"
+              fullWidth
+              value={searchValue}
+              onChange={(e) => onSearchChange?.(e.target.value)}
               sx={{
-                px: 2,
-                py: 1.5,
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
+                "& .MuiOutlinedInput-root": { bgcolor: "action.hover" },
               }}
-            >
-              <Typography sx={{ fontWeight: 700, fontSize: 14 }}>Notificaciones</Typography>
-              {notifications.some((n) => !n.leida) && (
-                <Button
-                  size="small"
-                  startIcon={<DeleteSweepOutlined />}
-                  onClick={handleClearNotifications}
-                  sx={{ textTransform: "none", fontSize: 12, color: "text.secondary" }}
-                >
-                  Limpiar todo
-                </Button>
+              slotProps={{
+                htmlInput: { "aria-label": "Buscar ticket por ID o asunto" },
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchOutlined sx={{ color: "#9aa4b2" }} />
+                    </InputAdornment>
+                  ),
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        aria-label="Cerrar búsqueda"
+                        onClick={() => {
+                          onSearchChange?.("");
+                          setMobileSearchOpen(false);
+                        }}
+                      >
+                        <CloseOutlined fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          ) : (
+            <>
+              {isMobile && (
+                <IconButton aria-label="Abrir menú" onClick={() => setMobileOpen(true)}>
+                  <MenuOutlined />
+                </IconButton>
               )}
-            </Box>
-            <Divider />
-
-            {notifications.length === 0 ? (
-              <Box sx={{ py: 4, px: 2, textAlign: "center" }}>
-                <Typography sx={{ fontSize: 13, color: "text.secondary", fontWeight: 500 }}>
-                  No tenés notificaciones pendientes.
-                </Typography>
-              </Box>
-            ) : (
-              notifications.map((notif) => (
-                <MenuItem
-                  key={notif.id}
-                  onClick={() => handleNotificationClick(notif)}
-                  sx={{
-                    py: 1.5,
-                    px: 2,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "flex-start",
-                    whiteSpace: "normal",
-                    bgcolor: notif.leida ? "transparent" : "action.hover",
-                    borderLeft: notif.leida ? "none" : "3px solid #3b82f6",
-                    borderBottom: 1,
-                    borderBottomColor: "divider",
-                    cursor: "pointer",
-                    "&:last-child": { borderBottom: 0 },
-                  }}
+              {isMobile && (
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: "center", flexShrink: 0, mr: { xs: 0, sm: 1 } }}
                 >
-                  <Typography
+                  <Box
                     sx={{
-                      fontSize: 13,
-                      fontWeight: notif.leida ? 400 : 600,
-                      color: "text.primary",
+                      width: 28,
+                      height: 28,
+                      borderRadius: 1,
+                      bgcolor: "primary.main",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
-                    {notif.mensaje}
+                    <SchoolOutlined sx={{ color: "primary.contrastText", fontSize: 18 }} />
+                  </Box>
+                  <Typography
+                    sx={{
+                      fontWeight: 800,
+                      fontSize: 15,
+                      color: "primary.main",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    UNRaf
                   </Typography>
-                  {notif.creada_el && (
-                    <Typography sx={{ fontSize: 11, color: "text.secondary", mt: 0.5 }}>
-                      {new Date(notif.creada_el).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      · {new Date(notif.creada_el).toLocaleDateString()}
-                    </Typography>
-                  )}
-                </MenuItem>
-              ))
-            )}
-          </Menu>
+                </Stack>
+              )}
+              <TextField
+                placeholder="Buscar ticket por ID o asunto..."
+                size="small"
+                value={searchValue}
+                onChange={(e) => onSearchChange?.(e.target.value)}
+                sx={{
+                  flex: 1,
+                  maxWidth: 420,
+                  display: { xs: "none", sm: "flex" },
+                  "& .MuiOutlinedInput-root": { bgcolor: "action.hover" },
+                }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchOutlined sx={{ color: "#9aa4b2" }} />
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+              <Box sx={{ flex: 1 }} />
+              {isXs && onSearchChange && (
+                <Tooltip title="Buscar tickets">
+                  <IconButton aria-label="Buscar tickets" onClick={() => setMobileSearchOpen(true)}>
+                    <Badge variant="dot" color="primary" invisible={!searchValue}>
+                      <SearchOutlined />
+                    </Badge>
+                  </IconButton>
+                </Tooltip>
+              )}
+              <Tooltip title={mode === "dark" ? "Modo claro" : "Modo oscuro"}>
+                <IconButton onClick={onToggleMode}>
+                  {mode === "dark" ? <LightModeOutlined /> : <DarkModeOutlined />}
+                </IconButton>
+              </Tooltip>
 
-          <Stack direction="row" spacing={1.2} sx={{ alignItems: "center", pl: { xs: 0, md: 1 } }}>
-            <Box sx={{ textAlign: "right", display: { xs: "none", md: "block" } }}>
-              <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{user?.name}</Typography>
-              <Typography sx={{ fontSize: 11, color: "text.secondary" }}>{user?.role}</Typography>
-            </Box>
-            <Tooltip title={`${user?.name || "Usuario"} — ${user?.role || ""}`}>
-              <Avatar
-                src={user?.foto_perfil}
-                sx={{ bgcolor: "primary.main", width: 36, height: 36, cursor: "default" }}
+              {/* CAMPANITA */}
+              <IconButton aria-label="Notificaciones" onClick={handleOpenMenu}>
+                <Badge badgeContent={unreadCount} color="error">
+                  <NotificationsNoneOutlined />
+                </Badge>
+              </IconButton>
+
+              {/* MENÚ FLOTANTE DE NOTIFICACIONES */}
+              <Menu
+                anchorEl={anchorEl}
+                open={openMenu}
+                onClose={handleCloseMenu}
+                disableScrollLock
+                slotProps={{
+                  paper: {
+                    sx: {
+                      width: 340,
+                      maxWidth: "calc(100vw - 24px)",
+                      maxHeight: 420,
+                      mt: 1.5,
+                      borderRadius: 2,
+                      boxShadow: "0px 4px 20px rgba(0,0,0,0.08)",
+                    },
+                  },
+                }}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}
               >
-                {user?.name?.charAt(0) || "U"}
-              </Avatar>
-            </Tooltip>
-          </Stack>
+                <Box
+                  sx={{
+                    px: 2,
+                    py: 1.5,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 1,
+                  }}
+                >
+                  <Typography sx={{ fontWeight: 700, fontSize: 14 }}>Notificaciones</Typography>
+                  {notifications.some((n) => !n.leida) && (
+                    <Button
+                      size="small"
+                      startIcon={<DeleteSweepOutlined />}
+                      onClick={handleClearNotifications}
+                      sx={{
+                        textTransform: "none",
+                        fontSize: 12,
+                        color: "text.secondary",
+                        flexShrink: 0,
+                      }}
+                    >
+                      Limpiar todo
+                    </Button>
+                  )}
+                </Box>
+                <Divider />
+
+                {notifications.length === 0 ? (
+                  <Box sx={{ py: 4, px: 2, textAlign: "center" }}>
+                    <Typography sx={{ fontSize: 13, color: "text.secondary", fontWeight: 500 }}>
+                      No tenés notificaciones pendientes.
+                    </Typography>
+                  </Box>
+                ) : (
+                  notifications.map((notif) => (
+                    <MenuItem
+                      key={notif.id}
+                      onClick={() => handleNotificationClick(notif)}
+                      sx={{
+                        py: 1.5,
+                        px: 2,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "flex-start",
+                        whiteSpace: "normal",
+                        bgcolor: notif.leida ? "transparent" : "action.hover",
+                        borderLeft: notif.leida ? "none" : "3px solid #3b82f6",
+                        borderBottom: 1,
+                        borderBottomColor: "divider",
+                        cursor: "pointer",
+                        "&:last-child": { borderBottom: 0 },
+                      }}
+                    >
+                      <Typography
+                        sx={{
+                          fontSize: 13,
+                          fontWeight: notif.leida ? 400 : 600,
+                          color: "text.primary",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {notif.mensaje}
+                      </Typography>
+                      {notif.creada_el && (
+                        <Typography sx={{ fontSize: 11, color: "text.secondary", mt: 0.5 }}>
+                          {new Date(notif.creada_el).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}{" "}
+                          · {new Date(notif.creada_el).toLocaleDateString()}
+                        </Typography>
+                      )}
+                    </MenuItem>
+                  ))
+                )}
+              </Menu>
+
+              <Stack
+                direction="row"
+                spacing={1.2}
+                sx={{ alignItems: "center", pl: { xs: 0, md: 1 }, flexShrink: 0 }}
+              >
+                <Box sx={{ textAlign: "right", display: { xs: "none", md: "block" } }}>
+                  <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{user?.name}</Typography>
+                  <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                    {user?.role}
+                  </Typography>
+                </Box>
+                <Tooltip title={`${user?.name || "Usuario"} — ${user?.role || ""}`}>
+                  <Avatar
+                    src={user?.foto_perfil}
+                    sx={{ bgcolor: "primary.main", width: 34, height: 34, cursor: "default" }}
+                  >
+                    {user?.name?.charAt(0) || "U"}
+                  </Avatar>
+                </Tooltip>
+              </Stack>
+            </>
+          )}
         </Box>
 
-        <Box className="app-shell-content" sx={{ flex: 1, p: { xs: 2, md: 4 }, overflow: "auto" }}>
+        <Box
+          className="app-shell-content"
+          sx={{ flex: 1, p: { xs: 1.5, sm: 2.5, md: 4 }, minWidth: 0, overflowX: "clip" }}
+        >
           {children}
         </Box>
       </Box>

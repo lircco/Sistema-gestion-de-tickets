@@ -120,7 +120,7 @@ export default function NewTicketDialog({ open, onClose, onCreated }) {
             fullWidth
             size="small"
           />
-          <Stack direction="row" spacing={2}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField
               select
               label="Categoría"
@@ -231,7 +231,7 @@ export default function NewTicketDialog({ open, onClose, onCreated }) {
           {submitting && <LinearProgress />}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
+      <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 2, flexWrap: "wrap", gap: 1 }}>
         <Button onClick={onClose}>Cancelar</Button>
         <Button variant="contained" onClick={handleSubmit} disabled={submitting}>
           Enviar Ticket

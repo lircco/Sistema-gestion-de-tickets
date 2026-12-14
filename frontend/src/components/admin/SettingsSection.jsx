@@ -169,11 +169,14 @@ export default function SettingsSection({ person, mode, onToggleMode }) {
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h4" sx={{ color: "primary.main" }}>
+      <Typography
+        variant="h4"
+        sx={{ color: "primary.main", fontSize: { xs: "1.5rem", sm: "2.125rem" } }}
+      >
         Configuración
       </Typography>
       <Stack spacing={2.5} sx={{ minWidth: 0 }}>
-        <Paper sx={{ p: 3, borderLeft: "4px solid", borderColor: "primary.main" }}>
+        <Paper sx={{ p: { xs: 2, sm: 3 }, borderLeft: "4px solid", borderColor: "primary.main" }}>
           <Typography component="h2" sx={{ fontWeight: 700, mb: 2.5 }}>
             Perfil Personal
           </Typography>
@@ -275,7 +278,7 @@ export default function SettingsSection({ person, mode, onToggleMode }) {
                     variant="outlined"
                     onClick={handleGuardarDni}
                     disabled={savingDni || !dni.trim()}
-                    sx={{ height: 40 }}
+                    sx={{ height: 40, width: { xs: "100%", sm: "auto" } }}
                   >
                     {savingDni ? "Guardando..." : "Guardar DNI"}
                   </Button>
@@ -335,9 +338,11 @@ export default function SettingsSection({ person, mode, onToggleMode }) {
           </Box>
         </Paper>
 
-        <Paper sx={{ p: 3, borderLeft: "4px solid", borderColor: "primary.main" }}>
+        <Paper sx={{ p: { xs: 2, sm: 3 }, borderLeft: "4px solid", borderColor: "primary.main" }}>
           <Typography sx={{ fontWeight: 700, mb: 2 }}>Preferencias</Typography>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <Box
+            sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2 }}
+          >
             <Box>
               <Typography sx={{ fontWeight: 600 }}>Modo Oscuro</Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
