@@ -19,12 +19,24 @@ export default function ChatBubble({ mine, author, date, children }) {
         bgcolor: mine ? "primary.main" : "action.hover",
         color: mine ? "primary.contrastText" : "text.primary",
         alignSelf: mine ? "flex-end" : "flex-start",
-        maxWidth: { xs: "90%", md: "75%" },
+        maxWidth: { xs: "92%", sm: "80%", md: "75%" },
+        minWidth: 0,
       }}
     >
-      <Stack direction="row" sx={{ justifyContent: "space-between", mb: 0.5, gap: 2 }}>
+      <Stack
+        direction="row"
+        useFlexGap
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "baseline",
+          flexWrap: "wrap",
+          columnGap: 2,
+          rowGap: 0.25,
+          mb: 0.5,
+        }}
+      >
         <Typography sx={{ fontSize: 12, fontWeight: 700, color: "inherit" }}>{author}</Typography>
-        <Typography sx={{ fontSize: 11, color: "inherit" }}>
+        <Typography sx={{ fontSize: 11, color: "inherit", opacity: 0.85 }}>
           {new Date(date).toLocaleString()}
         </Typography>
       </Stack>

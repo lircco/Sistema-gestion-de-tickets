@@ -114,31 +114,62 @@ export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdate
         </Stack>
       </Paper>
 
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-        <IconButton onClick={onBack} className="no-print">
-          <ArrowBack />
-        </IconButton>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>
-            #{ticket.id} · Creado el {new Date(ticket.creado_el).toLocaleString()}
-          </Typography>
-          <Typography variant="h5" sx={{ wordBreak: "break-word" }}>
-            {ticket.titulo}
-          </Typography>
-        </Box>
-        <StatusBadge status={ticket.estado} pill />
-        <IconButton
-          size="small"
-          onClick={() => window.print()}
-          title="Imprimir ticket"
-          className="no-print"
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={1.5}
+        sx={{ alignItems: { xs: "stretch", sm: "center" } }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
+          <IconButton onClick={onBack} className="no-print" sx={{ flexShrink: 0 }}>
+            <ArrowBack />
+          </IconButton>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>
+              #{ticket.id} · Creado el {new Date(ticket.creado_el).toLocaleString()}
+            </Typography>
+            <Typography
+              variant="h5"
+              sx={{
+                fontSize: { xs: "1.2rem", sm: "1.5rem" },
+                overflowWrap: "anywhere",
+              }}
+            >
+              {ticket.titulo}
+            </Typography>
+          </Box>
+        </Stack>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            justifyContent: { xs: "space-between", sm: "flex-end" },
+            flexShrink: 0,
+            pl: { xs: 6.5, sm: 0 },
+          }}
         >
-          <PrintOutlined fontSize="small" />
-        </IconButton>
+          <StatusBadge status={ticket.estado} pill />
+          <IconButton
+            size="small"
+            onClick={() => window.print()}
+            title="Imprimir ticket"
+            className="no-print"
+          >
+            <PrintOutlined fontSize="small" />
+          </IconButton>
+        </Stack>
       </Stack>
 
       <Stack direction={{ xs: "column", lg: "row" }} spacing={2.5}>
-        <Paper sx={{ p: 2.5, width: { lg: 280 }, flexShrink: 0, height: "fit-content" }}>
+        <Paper
+          sx={{
+            p: { xs: 2, sm: 2.5 },
+            width: { xs: "100%", lg: 280 },
+            flexShrink: 0,
+            height: "fit-content",
+            minWidth: 0,
+          }}
+        >
           <Typography sx={{ fontWeight: 700, mb: 1.5 }}>Detalle del ticket</Typography>
           <DetailRow label="Categoría" value={ticket.categoria_nombre} />
           <DetailRow label="Área" value={ticket.area_nombre} />
@@ -213,6 +244,7 @@ export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdate
                     endIcon={<SendOutlined />}
                     onClick={handleSend}
                     disabled={sending || !reply.trim()}
+                    sx={{ width: { xs: "100%", sm: "auto" } }}
                   >
                     {sending ? "Enviando..." : "Enviar Mensaje"}
                   </Button>
