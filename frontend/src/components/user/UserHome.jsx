@@ -9,15 +9,19 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Chip,
   Link,
+  useMediaQuery,
 } from "@mui/material";
 import { AddCircleOutlined, AssignmentOutlined, ArrowForward } from "@mui/icons-material";
 import { StatusBadge } from "../shared/Badges";
+import TicketMobileCard from "../shared/TicketMobileCard";
 
 export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpenTicket }) {
+  const isSmall = useMediaQuery("(max-width:599.95px)");
   const firstName = user.name.split(" ")[0];
 
   let totalTime = 0;
@@ -46,7 +50,9 @@ export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpen
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h4">¡Hola, {firstName}! ¿En qué podemos ayudarte hoy?</Typography>
+        <Typography variant="h4" sx={{ fontSize: { xs: "1.5rem", sm: "2.125rem" } }}>
+          ¡Hola, {firstName}! ¿En qué podemos ayudarte hoy?
+        </Typography>
         <Typography sx={{ color: "text.secondary", mt: 0.5 }}>
           Bienvenido a la plataforma de gestión académica y técnica de UNRaf. Aquí puedes realizar
           trámites o reportar inconvenientes.
@@ -58,10 +64,11 @@ export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpen
           onClick={onOpenNew}
           sx={{
             flex: 2,
-            p: 4,
+            minWidth: 0,
+            p: { xs: 2.5, sm: 3, md: 4 },
             bgcolor: "primary.main",
             color: "#fff",
-            minHeight: 200,
+            minHeight: { xs: "auto", md: 200 },
             backgroundImage: "linear-gradient(135deg, rgba(10,61,98,0.92), rgba(10,61,98,0.85))",
             cursor: "pointer",
           }}
@@ -82,17 +89,21 @@ export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpen
           onClick={onGoTickets}
           sx={{
             flex: 1,
-            p: 3,
+            minWidth: 0,
+            p: { xs: 2.5, sm: 3 },
             bgcolor: "secondary.main",
             color: "secondary.contrastText",
-            minHeight: 200,
+            minHeight: { xs: "auto", md: 200 },
             cursor: "pointer",
           }}
         >
-          <AssignmentOutlined sx={{ color: "rgba(0,0,0,0.4)", float: "right" }} />
-          <Typography variant="h5" sx={{ mb: 1 }}>
-            Mis Trámites
-          </Typography>
+          <Stack
+            direction="row"
+            sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1, mb: 1 }}
+          >
+            <Typography variant="h5">Mis Trámites</Typography>
+            <AssignmentOutlined sx={{ color: "rgba(0,0,0,0.4)", flexShrink: 0 }} />
+          </Stack>
           <Typography sx={{ color: "rgba(0,0,0,0.7)", mb: 2 }}>
             Consulta el historial y seguimiento de tus solicitudes activas.
           </Typography>
@@ -103,58 +114,77 @@ export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpen
       </Stack>
 
       <Stack direction={{ xs: "column", md: "row" }} spacing={2.5}>
-        <Paper sx={{ flex: 2, p: 3 }}>
+        <Paper sx={{ flex: 2, minWidth: 0, p: { xs: 2, md: 3 } }}>
           <Stack
             direction="row"
-            sx={{ alignItems: "center", justifyContent: "space-between", mb: 2 }}
+            sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 2 }}
           >
             <Typography sx={{ fontWeight: 700 }}>Tickets Recientes</Typography>
-            <Link component="button" onClick={onGoTickets} sx={{ fontSize: 13 }}>
+            <Link component="button" onClick={onGoTickets} sx={{ fontSize: 13, flexShrink: 0 }}>
               Ver todos
             </Link>
           </Stack>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>ID / ASUNTO</TableCell>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>CATEGORÍA</TableCell>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>ESTADO</TableCell>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>FECHA</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
+          {isSmall ? (
+            <Stack spacing={1.5}>
               {tickets.slice(0, 5).map((r) => (
-                <TableRow
+                <TicketMobileCard
                   key={r.id}
-                  hover
-                  onClick={() => onOpenTicket?.(r)}
-                  sx={{ cursor: "pointer" }}
-                >
-                  <TableCell>
-                    <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
-                      #{r.id} - {r.titulo}
-                    </Typography>
-                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {r.descripcion}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip size="small" label={r.categoria_nombre} />
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={r.estado} />
-                  </TableCell>
-                  <TableCell sx={{ fontSize: 13 }}>
-                    {new Date(r.creado_el).toLocaleDateString()}
-                  </TableCell>
-                </TableRow>
+                  ticket={r}
+                  onClick={onOpenTicket}
+                  showDescription
+                  showStatus
+                  showDate
+                />
               ))}
-            </TableBody>
-          </Table>
+            </Stack>
+          ) : (
+            <TableContainer sx={{ overflowX: "auto" }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>
+                      ID / ASUNTO
+                    </TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>CATEGORÍA</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>ESTADO</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>FECHA</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {tickets.slice(0, 5).map((r) => (
+                    <TableRow
+                      key={r.id}
+                      hover
+                      onClick={() => onOpenTicket?.(r)}
+                      sx={{ cursor: "pointer" }}
+                    >
+                      <TableCell>
+                        <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+                          #{r.id} - {r.titulo}
+                        </Typography>
+                        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                          {r.descripcion}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Chip size="small" label={r.categoria_nombre} />
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={r.estado} />
+                      </TableCell>
+                      <TableCell sx={{ fontSize: 13 }}>
+                        {new Date(r.creado_el).toLocaleDateString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </Paper>
 
-        <Stack spacing={2.5} sx={{ flex: 1 }}>
-          <Paper sx={{ p: 3 }}>
+        <Stack spacing={2.5} sx={{ flex: 1, minWidth: 0 }}>
+          <Paper sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography
               sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600, letterSpacing: 0.5 }}
             >
@@ -167,7 +197,7 @@ export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpen
               ↗ {tickets.filter((t) => t.estado === "CERRADO").length} resuelto(s)
             </Typography>
           </Paper>
-          <Paper sx={{ p: 3 }}>
+          <Paper sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography
               sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600, letterSpacing: 0.5 }}
             >
