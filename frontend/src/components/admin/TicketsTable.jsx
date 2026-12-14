@@ -8,13 +8,14 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Chip,
-  Box,
   InputAdornment,
   Menu,
   MenuItem,
+  useMediaQuery,
 } from "@mui/material";
 import { SearchOutlined, KeyboardArrowDownOutlined, AttachFileOutlined } from "@mui/icons-material";
 import { subDays } from "date-fns";
@@ -22,6 +23,7 @@ import { filterTickets } from "../../lib/utils";
 import { api } from "../../lib/api";
 import { ESTADO_LABELS } from "../../lib/estados";
 import { StatusBadge, PriorityBadge } from "../shared/Badges";
+import TicketMobileCard from "../shared/TicketMobileCard";
 
 const FECHA_OPTIONS = [
   { key: "", label: "Todas" },
@@ -31,6 +33,7 @@ const FECHA_OPTIONS = [
 ];
 
 export default function TicketsTable({ tickets, onOpenTicket, admin }) {
+  const isSmall = useMediaQuery("(max-width:599.95px)");
   const [search, setSearch] = useState("");
   const [categoriaFilter, setCategoriaFilter] = useState("");
   const [estadoFilter, setEstadoFilter] = useState("");
@@ -66,7 +69,7 @@ export default function TicketsTable({ tickets, onOpenTicket, admin }) {
   return (
     <Stack spacing={3}>
       <Typography variant="h5">Lista de Tickets</Typography>
-      <Paper sx={{ p: 2, overflowX: "auto" }}>
+      <Paper sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ mb: 2 }}>
           <TextField
             placeholder="Buscar por ID, título o descripción..."
@@ -82,7 +85,12 @@ export default function TicketsTable({ tickets, onOpenTicket, admin }) {
               ),
             }}
           />
-          <Stack direction="row" spacing={1} sx={{ flexShrink: 0, flexWrap: "wrap" }}>
+          <Stack
+            direction="row"
+            useFlexGap
+            spacing={1}
+            sx={{ flexShrink: 0, flexWrap: "wrap", rowGap: 1 }}
+          >
             <Button
               variant={categoriaFilter ? "contained" : "outlined"}
               size="small"
@@ -172,69 +180,96 @@ export default function TicketsTable({ tickets, onOpenTicket, admin }) {
             </Menu>
           </Stack>
         </Stack>
-        <Table size="small" sx={{ minWidth: 720 }}>
-          <TableHead>
-            <TableRow>
-              {["ID", "TÍTULO", "CATEGORÍA", "ESTADO", "PRIORIDAD", "FECHA"].map((h) => (
-                <TableCell key={h} sx={{ color: "text.secondary", fontWeight: 700, fontSize: 12 }}>
-                  {h}
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
+        {isSmall ? (
+          <Stack spacing={1.5}>
             {visibleTickets.map((r) => (
-              <TableRow key={r.id} hover onClick={() => onOpenTicket(r)} sx={{ cursor: "pointer" }}>
-                <TableCell sx={{ fontWeight: 700 }}>#{r.id}</TableCell>
-                <TableCell>
-                  <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{r.titulo}</Typography>
-                  {r.archivo_adjunto &&
-                    r.archivo_adjunto !== "null" &&
-                    r.archivo_adjunto !== "" && (
-                      <Stack
-                        direction="row"
-                        spacing={0.5}
-                        sx={{ mt: 0.8, flexWrap: "wrap", gap: 0.5 }}
-                      >
-                        <Chip
-                          size="small"
-                          clickable
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            api
-                              .abrirAdjunto(r.id)
-                              .catch(() => alert("No se pudo abrir el adjunto."));
-                          }}
-                          icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
-                          label="Ver adjunto"
-                          sx={{ fontSize: 11, maxWidth: 200 }}
-                        />
-                      </Stack>
-                    )}
-                </TableCell>
-                <TableCell>
-                  {r.categoria_nombre}
-                  {admin?.rol === "SUPERVISOR" && r.area_nombre && (
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ fontSize: 11, mt: 0.5 }}
-                    >
-                      Área: {r.area_nombre}
-                    </Typography>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <StatusBadge status={r.estado} />
-                </TableCell>
-                <TableCell>
-                  <PriorityBadge priority={r.prioridad} />
-                </TableCell>
-                <TableCell>{new Date(r.creado_el).toLocaleDateString()}</TableCell>
-              </TableRow>
+              <TicketMobileCard
+                key={r.id}
+                ticket={r}
+                onClick={onOpenTicket}
+                showStatus
+                showPriority
+                showDate
+                showAttachment
+                showArea={admin?.rol === "SUPERVISOR"}
+              />
             ))}
-          </TableBody>
-        </Table>
+          </Stack>
+        ) : (
+          <TableContainer sx={{ overflowX: "auto" }}>
+            <Table size="small" sx={{ minWidth: 720 }}>
+              <TableHead>
+                <TableRow>
+                  {["ID", "TÍTULO", "CATEGORÍA", "ESTADO", "PRIORIDAD", "FECHA"].map((h) => (
+                    <TableCell
+                      key={h}
+                      sx={{ color: "text.secondary", fontWeight: 700, fontSize: 12 }}
+                    >
+                      {h}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {visibleTickets.map((r) => (
+                  <TableRow
+                    key={r.id}
+                    hover
+                    onClick={() => onOpenTicket(r)}
+                    sx={{ cursor: "pointer" }}
+                  >
+                    <TableCell sx={{ fontWeight: 700 }}>#{r.id}</TableCell>
+                    <TableCell>
+                      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{r.titulo}</Typography>
+                      {r.archivo_adjunto &&
+                        r.archivo_adjunto !== "null" &&
+                        r.archivo_adjunto !== "" && (
+                          <Stack
+                            direction="row"
+                            spacing={0.5}
+                            sx={{ mt: 0.8, flexWrap: "wrap", gap: 0.5 }}
+                          >
+                            <Chip
+                              size="small"
+                              clickable
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                api
+                                  .abrirAdjunto(r.id)
+                                  .catch(() => alert("No se pudo abrir el adjunto."));
+                              }}
+                              icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
+                              label="Ver adjunto"
+                              sx={{ fontSize: 11, maxWidth: 200 }}
+                            />
+                          </Stack>
+                        )}
+                    </TableCell>
+                    <TableCell>
+                      {r.categoria_nombre}
+                      {admin?.rol === "SUPERVISOR" && r.area_nombre && (
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ fontSize: 11, mt: 0.5 }}
+                        >
+                          Área: {r.area_nombre}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={r.estado} />
+                    </TableCell>
+                    <TableCell>
+                      <PriorityBadge priority={r.prioridad} />
+                    </TableCell>
+                    <TableCell>{new Date(r.creado_el).toLocaleDateString()}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
         <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 2 }}>
           Mostrando {visibleTickets.length} tickets
         </Typography>

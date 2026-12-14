@@ -8,10 +8,11 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Paper,
-  Chip,
+  useMediaQuery,
 } from "@mui/material";
 import {
   MailOutlined,
@@ -22,12 +23,15 @@ import {
 } from "@mui/icons-material";
 import StatCard from "../shared/StatCard";
 import { StatusBadge, PriorityBadge } from "../shared/Badges";
+import TicketMobileCard from "../shared/TicketMobileCard";
 
 export default function AdminHome({ stats, tickets, onOpenTicket, onGoTickets, adminName }) {
+  const isSmall = useMediaQuery("(max-width:599.95px)");
+
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h4">
+        <Typography variant="h4" sx={{ fontSize: { xs: "1.5rem", sm: "2.125rem" } }}>
           ¡Hola, {adminName ? adminName.split(" ")[0] : "Administrador"}!
         </Typography>
         <Typography sx={{ color: "text.secondary", mt: 0.5 }}>
@@ -73,7 +77,15 @@ export default function AdminHome({ stats, tickets, onOpenTicket, onGoTickets, a
       </Box>
 
       <Stack direction={{ xs: "column", md: "row" }} spacing={2.5}>
-        <Paper sx={{ p: 3, width: { md: 280 }, display: "flex", flexDirection: "column" }}>
+        <Paper
+          sx={{
+            p: { xs: 2, md: 3 },
+            width: { md: 280 },
+            flexShrink: 0,
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
           <Typography sx={{ fontWeight: 700, mb: 3 }}>Accesos Rápidos</Typography>
           <Button
             variant="outlined"
@@ -86,50 +98,69 @@ export default function AdminHome({ stats, tickets, onOpenTicket, onGoTickets, a
           </Button>
         </Paper>
 
-        <Paper sx={{ p: { xs: 2, md: 3 }, flex: 1, overflowX: "auto" }}>
+        <Paper sx={{ p: { xs: 2, md: 3 }, flex: 1, minWidth: 0 }}>
           <Stack
             direction="row"
-            sx={{ alignItems: "center", justifyContent: "space-between", mb: 2 }}
+            sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 2 }}
           >
             <Typography sx={{ fontWeight: 700 }}>Tickets Recientes</Typography>
-            <Link component="button" onClick={onGoTickets} sx={{ fontSize: 13 }}>
+            <Link component="button" onClick={onGoTickets} sx={{ fontSize: 13, flexShrink: 0 }}>
               Ver todos
             </Link>
           </Stack>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>ID</TableCell>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>Asunto</TableCell>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>Prioridad</TableCell>
-                <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>Estado</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
+          {isSmall ? (
+            <Stack spacing={1.5}>
               {tickets.slice(0, 3).map((r) => (
-                <TableRow
+                <TicketMobileCard
                   key={r.id}
-                  hover
-                  onClick={() => onOpenTicket(r)}
-                  sx={{ cursor: "pointer" }}
-                >
-                  <TableCell sx={{ fontWeight: 600 }}>#{r.id}</TableCell>
-                  <TableCell>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{r.titulo}</Typography>
-                    <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {r.categoria_nombre}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <PriorityBadge priority={r.prioridad} />
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={r.estado} />
-                  </TableCell>
-                </TableRow>
+                  ticket={r}
+                  onClick={onOpenTicket}
+                  showStatus
+                  showPriority
+                  showDate={false}
+                />
               ))}
-            </TableBody>
-          </Table>
+            </Stack>
+          ) : (
+            <TableContainer sx={{ overflowX: "auto" }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>ID</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>Asunto</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>
+                      Prioridad
+                    </TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>Estado</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {tickets.slice(0, 3).map((r) => (
+                    <TableRow
+                      key={r.id}
+                      hover
+                      onClick={() => onOpenTicket(r)}
+                      sx={{ cursor: "pointer" }}
+                    >
+                      <TableCell sx={{ fontWeight: 600 }}>#{r.id}</TableCell>
+                      <TableCell>
+                        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{r.titulo}</Typography>
+                        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+                          {r.categoria_nombre}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <PriorityBadge priority={r.prioridad} />
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={r.estado} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </Paper>
       </Stack>
     </Stack>

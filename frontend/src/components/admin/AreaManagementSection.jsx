@@ -8,15 +8,19 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Divider,
   LinearProgress,
+  useMediaQuery,
 } from "@mui/material";
-import { StatusBadge, PriorityBadge } from "../shared/Badges";
+import { PriorityBadge } from "../shared/Badges";
+import TicketMobileCard from "../shared/TicketMobileCard";
 import { toneSx } from "../../lib/tones";
 
 export default function AreaManagementSection({ tickets = [], admin, onOpenTicket }) {
+  const isSmall = useMediaQuery("(max-width:599.95px)");
   const pendingTickets = tickets.filter((t) => t.estado === "ABIERTO");
   const inProgressTickets = tickets.filter((t) => t.estado === "EN_PROGRESO");
   const activeTickets = [...pendingTickets, ...inProgressTickets].sort(
@@ -25,9 +29,19 @@ export default function AreaManagementSection({ tickets = [], admin, onOpenTicke
 
   return (
     <Stack spacing={3}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          justifyContent: "space-between",
+          alignItems: { xs: "flex-start", sm: "flex-start" },
+          gap: 1.5,
+        }}
+      >
         <Box>
-          <Typography variant="h4">Gestión de Áreas</Typography>
+          <Typography variant="h4" sx={{ fontSize: { xs: "1.5rem", sm: "2.125rem" } }}>
+            Gestión de Áreas
+          </Typography>
           <Typography sx={{ color: "text.secondary" }}>
             Cola de trabajo del departamento:{" "}
             <Box component="span" sx={{ color: "primary.main", fontWeight: 700 }}>
@@ -35,20 +49,20 @@ export default function AreaManagementSection({ tickets = [], admin, onOpenTicke
             </Box>
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1.5}>
+        <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap", flexShrink: 0 }}>
           <Chip
-            label={` ${pendingTickets.length} Pendientes`}
+            label={`${pendingTickets.length} Pendientes`}
             sx={[toneSx("amber"), { fontWeight: 600 }]}
           />
           <Chip
-            label={` ${inProgressTickets.length} En Proceso`}
+            label={`${inProgressTickets.length} En Proceso`}
             sx={[toneSx("blue"), { fontWeight: 600 }]}
           />
         </Stack>
       </Box>
 
       <Stack direction={{ xs: "column", md: "row" }} spacing={2.5}>
-        <Stack spacing={2.5} sx={{ width: { md: 260 } }}>
+        <Stack spacing={2.5} sx={{ width: { xs: "100%", md: 260 }, flexShrink: 0 }}>
           <Paper sx={{ p: 2.5 }}>
             <Typography sx={{ fontWeight: 700, mb: 2 }}>Filtros Activos</Typography>
             <Stack spacing={1}>
@@ -140,68 +154,95 @@ export default function AreaManagementSection({ tickets = [], admin, onOpenTicke
           </Paper>
         </Stack>
 
-        <Paper sx={{ flex: 1, p: 2.5 }}>
+        <Paper sx={{ flex: 1, minWidth: 0, p: { xs: 2, sm: 2.5 } }}>
           <Stack
             direction="row"
             sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}
           >
             <Typography sx={{ fontWeight: 700 }}>Tickets Pendientes de Atención</Typography>
           </Stack>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                {["PRIORIDAD", "TICKET", "REMITENTE", "FECHA"].map((h) => (
-                  <TableCell
-                    key={h}
-                    sx={{ color: "text.secondary", fontWeight: 700, fontSize: 11 }}
-                  >
-                    {h}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {activeTickets.map((r) => {
-                return (
-                  <TableRow
+          {isSmall ? (
+            activeTickets.length === 0 ? (
+              <Typography
+                sx={{ textAlign: "center", py: 3, color: "text.secondary", fontSize: 14 }}
+              >
+                No hay tickets pendientes en tu área.
+              </Typography>
+            ) : (
+              <Stack spacing={1.5}>
+                {activeTickets.map((r) => (
+                  <TicketMobileCard
                     key={r.id}
-                    hover
-                    onClick={() => onOpenTicket?.(r)}
-                    sx={{ cursor: "pointer" }}
-                  >
-                    <TableCell>
-                      <PriorityBadge priority={r.prioridad} />
-                    </TableCell>
-                    <TableCell>
-                      <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{r.titulo}</Typography>
-                      <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
-                        ID: #{r.id} | Cat: {r.categoria_nombre}
-                        {admin?.rol === "SUPERVISOR" && r.area_nombre
-                          ? ` | Area: ${r.area_nombre}`
-                          : ""}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 13 }}>
-                      {r.creado_por_nombre || r.creado_por_email}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600 }}>
-                      {new Date(r.creado_el).toLocaleDateString()}
-                    </TableCell>
+                    ticket={r}
+                    onClick={onOpenTicket}
+                    showStatus={false}
+                    showPriority
+                    showDate
+                    showSender
+                    showArea={admin?.rol === "SUPERVISOR"}
+                  />
+                ))}
+              </Stack>
+            )
+          ) : (
+            <TableContainer sx={{ overflowX: "auto" }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    {["PRIORIDAD", "TICKET", "REMITENTE", "FECHA"].map((h) => (
+                      <TableCell
+                        key={h}
+                        sx={{ color: "text.secondary", fontWeight: 700, fontSize: 11 }}
+                      >
+                        {h}
+                      </TableCell>
+                    ))}
                   </TableRow>
-                );
-              })}
-              {activeTickets.length === 0 && (
-                <TableRow>
-                  <TableCell
-                    colSpan={4}
-                    sx={{ textAlign: "center", py: 3, color: "text.secondary" }}
-                  >
-                    No hay tickets pendientes en tu área.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                </TableHead>
+                <TableBody>
+                  {activeTickets.map((r) => {
+                    return (
+                      <TableRow
+                        key={r.id}
+                        hover
+                        onClick={() => onOpenTicket?.(r)}
+                        sx={{ cursor: "pointer" }}
+                      >
+                        <TableCell>
+                          <PriorityBadge priority={r.prioridad} />
+                        </TableCell>
+                        <TableCell>
+                          <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{r.titulo}</Typography>
+                          <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                            ID: #{r.id} | Cat: {r.categoria_nombre}
+                            {admin?.rol === "SUPERVISOR" && r.area_nombre
+                              ? ` | Area: ${r.area_nombre}`
+                              : ""}
+                          </Typography>
+                        </TableCell>
+                        <TableCell sx={{ fontSize: 13 }}>
+                          {r.creado_por_nombre || r.creado_por_email}
+                        </TableCell>
+                        <TableCell sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600 }}>
+                          {new Date(r.creado_el).toLocaleDateString()}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {activeTickets.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={4}
+                        sx={{ textAlign: "center", py: 3, color: "text.secondary" }}
+                      >
+                        No hay tickets pendientes en tu área.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
         </Paper>
       </Stack>
     </Stack>

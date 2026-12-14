@@ -211,27 +211,52 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
         )}
       </Paper>
 
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-        <IconButton onClick={onBack} className="no-print">
-          <ArrowBack />
-        </IconButton>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>
-            #{ticket.id} · Creado el {new Date(ticket.creado_el).toLocaleString()}
-          </Typography>
-          <Typography variant="h5" sx={{ wordBreak: "break-word" }}>
-            {ticket.titulo}
-          </Typography>
-        </Box>
-        <StatusBadge status={ticket.estado} pill />
-        <Box sx={{ display: { xs: "none", sm: "block" } }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={1.5}
+        sx={{ alignItems: { xs: "stretch", sm: "center" } }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
+          <IconButton onClick={onBack} className="no-print" sx={{ flexShrink: 0 }}>
+            <ArrowBack />
+          </IconButton>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>
+              #{ticket.id} · Creado el {new Date(ticket.creado_el).toLocaleString()}
+            </Typography>
+            <Typography
+              variant="h5"
+              sx={{
+                fontSize: { xs: "1.2rem", sm: "1.5rem" },
+                overflowWrap: "anywhere",
+              }}
+            >
+              {ticket.titulo}
+            </Typography>
+          </Box>
+        </Stack>
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            flexWrap: "wrap",
+            flexShrink: 0,
+            pl: { xs: 6.5, sm: 0 },
+          }}
+        >
+          <StatusBadge status={ticket.estado} pill />
           <PriorityBadge priority={ticket.prioridad} pill />
-        </Box>
+        </Stack>
       </Stack>
 
       <Stack direction={{ xs: "column", lg: "row" }} spacing={2.5}>
-        <Stack spacing={2.5} sx={{ width: { lg: 280 }, flexShrink: 0, order: { xs: 2, lg: 0 } }}>
-          <Paper sx={{ p: 2.5 }}>
+        <Stack
+          spacing={2.5}
+          sx={{ width: { xs: "100%", lg: 280 }, flexShrink: 0, order: { xs: 2, lg: 0 } }}
+        >
+          <Paper sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0 }}>
             <Typography sx={{ fontWeight: 700, mb: 1.5 }}>Solicitante</Typography>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2 }}>
               <Box
@@ -280,7 +305,7 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
               )}
           </Paper>
 
-          <Paper sx={{ p: 2.5 }} className="no-print">
+          <Paper sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0 }} className="no-print">
             <Typography sx={{ fontWeight: 700, mb: 1.5 }}>Acciones Rápidas</Typography>
             <Stack spacing={1}>
               <Button
@@ -410,6 +435,7 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
                     endIcon={<SendOutlined />}
                     onClick={handleSend}
                     disabled={sending || !reply.trim()}
+                    sx={{ width: { xs: "100%", sm: "auto" } }}
                   >
                     {sending ? "Enviando..." : "Enviar Respuesta"}
                   </Button>
