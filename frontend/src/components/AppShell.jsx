@@ -369,10 +369,7 @@ export default function AppShell({
               <Box sx={{ flex: 1 }} />
               {isXs && onSearchChange && (
                 <Tooltip title="Buscar tickets">
-                  <IconButton
-                    aria-label="Buscar tickets"
-                    onClick={() => setMobileSearchOpen(true)}
-                  >
+                  <IconButton aria-label="Buscar tickets" onClick={() => setMobileSearchOpen(true)}>
                     <Badge variant="dot" color="primary" invisible={!searchValue}>
                       <SearchOutlined />
                     </Badge>
@@ -499,7 +496,9 @@ export default function AppShell({
               >
                 <Box sx={{ textAlign: "right", display: { xs: "none", md: "block" } }}>
                   <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{user?.name}</Typography>
-                  <Typography sx={{ fontSize: 11, color: "text.secondary" }}>{user?.role}</Typography>
+                  <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+                    {user?.role}
+                  </Typography>
                 </Box>
                 <Tooltip title={`${user?.name || "Usuario"} — ${user?.role || ""}`}>
                   <Avatar

@@ -145,7 +145,9 @@ export default function UserHome({ user, tickets, onOpenNew, onGoTickets, onOpen
                     <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>
                       ID / ASUNTO
                     </TableCell>
-                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>CATEGORÍA</TableCell>
+                    <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>
+                      CATEGORÍA
+                    </TableCell>
                     <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>ESTADO</TableCell>
                     <TableCell sx={{ color: "text.secondary", fontWeight: 600 }}>FECHA</TableCell>
                   </TableRow>

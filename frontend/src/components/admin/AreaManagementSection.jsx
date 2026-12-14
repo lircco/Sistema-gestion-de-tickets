@@ -163,7 +163,9 @@ export default function AreaManagementSection({ tickets = [], admin, onOpenTicke
           </Stack>
           {isSmall ? (
             activeTickets.length === 0 ? (
-              <Typography sx={{ textAlign: "center", py: 3, color: "text.secondary", fontSize: 14 }}>
+              <Typography
+                sx={{ textAlign: "center", py: 3, color: "text.secondary", fontSize: 14 }}
+              >
                 No hay tickets pendientes en tu área.
               </Typography>
             ) : (

@@ -371,7 +371,10 @@ function KnowledgeBaseContent() {
         }}
       >
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", sm: "2.125rem" } }}>
+          <Typography
+            variant="h4"
+            sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", sm: "2.125rem" } }}
+          >
             Base de Conocimiento
           </Typography>
           <Typography sx={{ color: "text.secondary", mt: 0.5 }}>

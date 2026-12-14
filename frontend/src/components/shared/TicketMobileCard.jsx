@@ -80,9 +80,7 @@ export default function TicketMobileCard({
         {(showSender || (showArea && ticket.area_nombre)) && (
           <Stack spacing={0.25}>
             {showSender && (ticket.creado_por_nombre || ticket.creado_por_email) && (
-              <Typography
-                sx={{ fontSize: 12, color: "text.secondary", overflowWrap: "anywhere" }}
-              >
+              <Typography sx={{ fontSize: 12, color: "text.secondary", overflowWrap: "anywhere" }}>
                 Remitente: {ticket.creado_por_nombre || ticket.creado_por_email}
               </Typography>
             )}

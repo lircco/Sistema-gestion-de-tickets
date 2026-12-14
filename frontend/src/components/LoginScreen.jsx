@@ -346,7 +346,9 @@ export default function LoginScreen({ onLoginSuccess, mode, onToggleMode }) {
           </Typography>
         </Stack>
 
-        <Card sx={{ width: "100%", p: { xs: 2, sm: 3 }, boxShadow: "0 10px 40px rgba(0,0,0,0.06)" }}>
+        <Card
+          sx={{ width: "100%", p: { xs: 2, sm: 3 }, boxShadow: "0 10px 40px rgba(0,0,0,0.06)" }}
+        >
           <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} sx={{ mb: 2 }}>
             <Button
               fullWidth
