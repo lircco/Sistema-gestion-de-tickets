@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { ReportKpi } from "../shared/ReportKpi";
+import ReportsPrintSheet from "./ReportsPrintSheet";
 import {
   computeAvgLeadTimeHours,
   computeLeadTimeByArea,
@@ -24,7 +25,7 @@ import { toneSx } from "../../lib/tones";
 
 const CATEGORIA_COLORS = ["primary.main", "#f5b400", "#10b981", "#ef4444", "#6b7280", "#8b5cf6"];
 
-export default function ReportsSection({ tickets = [], stats }) {
+export default function ReportsSection({ tickets = [], stats, admin }) {
   const [last30Active, setLast30Active] = useState(false);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
 
@@ -50,7 +51,18 @@ export default function ReportsSection({ tickets = [], stats }) {
   }
 
   return (
-    <Stack spacing={3}>
+    <>
+      <ReportsPrintSheet
+        tickets={tickets}
+        totalTickets={totalTickets}
+        avgLeadTime={avgLeadTime}
+        cerrados={cerrados}
+        resolvedPercent={resolvedPercent}
+        slaEnRiesgo={slaEnRiesgo}
+        mejorArea={mejorArea}
+        admin={admin}
+      />
+      <Stack spacing={3} className="no-print">
       <Box
         sx={{
           display: "flex",
@@ -238,5 +250,6 @@ export default function ReportsSection({ tickets = [], stats }) {
         </Paper>
       </Stack>
     </Stack>
+    </>
   );
 }

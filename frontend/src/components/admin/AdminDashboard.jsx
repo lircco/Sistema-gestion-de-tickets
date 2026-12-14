@@ -119,7 +119,10 @@ export default function AdminDashboard({ onLogout, admin, mode, onToggleMode }) 
             />
           }
         />
-        <Route path="reports" element={<ReportsSection tickets={tickets} stats={stats} />} />
+        <Route
+          path="reports"
+          element={<ReportsSection tickets={tickets} stats={stats} admin={admin} />}
+        />
         <Route
           path="areas"
           element={

@@ -156,6 +156,11 @@
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
   .print-only {
     display: block !important;
   }
@@ -174,11 +179,51 @@
 
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .MuiPaper-root {
     box-shadow: none !important;
     page-break-inside: avoid;
+  }
+
+  .print-report-sheet,
+  .print-report-sheet * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-section {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-table th {
+    background-color: #f1f5f9 !important;
+    color: #334155 !important;
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid #cbd5e1;
+  }
+
+  .print-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .print-table tbody tr:nth-child(even) td {
+    background-color: #f8fafc !important;
+  }
+
+  .print-table tbody tr:last-child td {
+    border-bottom: none;
   }
 }
