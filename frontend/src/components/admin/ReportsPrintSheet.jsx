@@ -242,9 +242,7 @@ export default function ReportsPrintSheet({
           <PrintKpiBox
             label="Lead Time Promedio"
             value={avgLeadTime === null ? "Sin datos" : `${avgLeadTime.toFixed(1)}h`}
-            subtitle={
-              avgLeadTime === null ? "Sin tickets cerrados" : "Tiempo medio de resolución"
-            }
+            subtitle={avgLeadTime === null ? "Sin tickets cerrados" : "Tiempo medio de resolución"}
             accentColor="#2563eb"
           />
           <PrintKpiBox
@@ -279,14 +277,24 @@ export default function ReportsPrintSheet({
           >
             2. Desglose por Estado
           </Typography>
-          <PrintBarRow label="Abiertos" count={status.ABIERTO} total={ticketCount} color="#3b82f6" />
+          <PrintBarRow
+            label="Abiertos"
+            count={status.ABIERTO}
+            total={ticketCount}
+            color="#3b82f6"
+          />
           <PrintBarRow
             label="En Progreso"
             count={status.EN_PROGRESO}
             total={ticketCount}
             color="#f59e0b"
           />
-          <PrintBarRow label="Cerrados" count={status.CERRADO} total={ticketCount} color="#10b981" />
+          <PrintBarRow
+            label="Cerrados"
+            count={status.CERRADO}
+            total={ticketCount}
+            color="#10b981"
+          />
         </Box>
 
         <Box sx={{ border: "1px solid #cbd5e1", borderRadius: 1.5, p: 1.6, bgcolor: "#ffffff" }}>
