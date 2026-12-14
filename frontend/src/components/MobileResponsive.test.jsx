@@ -7,6 +7,25 @@ import UserTicketsTable from "./user/UserTicketsTable";
 import TicketsTable from "./admin/TicketsTable";
 import AreaManagementSection from "./admin/AreaManagementSection";
 
+vi.mock("@mui/icons-material", () => {
+  const stub = (name) => () => <span data-icon={name} />;
+  return {
+    MenuOutlined: stub("MenuOutlined"),
+    SearchOutlined: stub("SearchOutlined"),
+    DarkModeOutlined: stub("DarkModeOutlined"),
+    LightModeOutlined: stub("LightModeOutlined"),
+    NotificationsNoneOutlined: stub("NotificationsNoneOutlined"),
+    SupportAgentOutlined: stub("SupportAgentOutlined"),
+    LogoutOutlined: stub("LogoutOutlined"),
+    SchoolOutlined: stub("SchoolOutlined"),
+    DeleteSweepOutlined: stub("DeleteSweepOutlined"),
+    CloseOutlined: stub("CloseOutlined"),
+    AddCircleOutlined: stub("AddCircleOutlined"),
+    AttachFileOutlined: stub("AttachFileOutlined"),
+    KeyboardArrowDownOutlined: stub("KeyboardArrowDownOutlined"),
+  };
+});
+
 vi.mock("../lib/api", () => ({
   api: {
     getNotificaciones: vi.fn().mockResolvedValue([]),
