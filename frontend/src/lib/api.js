@@ -144,6 +144,16 @@ export const api = {
     return await response.json();
   },
 
+  // 6b-bis. ELIMINAR UN TICKET (solo Supervisor)
+  deleteTicket: async (id) => {
+    const response = await authFetch(`tickets/${id}/`, { method: "DELETE" });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.detail || errData.error || "No se pudo eliminar el ticket");
+    }
+    return true;
+  },
+
   // 6c. ENVIAR UNA RESPUESTA REAL A UN TICKET
   enviarRespuesta: async (id, mensaje) => {
     const response = await authFetch(`tickets/${id}/responder/`, {

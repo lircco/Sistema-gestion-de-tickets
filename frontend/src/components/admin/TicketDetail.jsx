@@ -14,12 +14,18 @@ import {
   MenuItem,
   Snackbar,
   Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
 } from "@mui/material";
 import {
   ArrowBack,
   CallSplitOutlined,
   SwapHorizOutlined,
   HighlightOffOutlined,
+  DeleteOutlineOutlined,
   PrintOutlined,
   SendOutlined,
   PriorityHighOutlined,
@@ -46,6 +52,7 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [openMenu, setOpenMenu] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
@@ -92,6 +99,28 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
   const handleCerrar = () => runAction({ estado: "CERRADO" }, "Ticket cerrado.");
   const handleCambiarPrioridad = (prioridad) =>
     runAction({ prioridad }, `Prioridad actualizada a "${prioridad}".`);
+
+  const isSupervisor = admin?.rol === "SUPERVISOR";
+
+  const handleEliminar = async () => {
+    if (!ticket) return;
+    setActionLoading(true);
+    try {
+      await api.deleteTicket(ticket.id);
+      setConfirmDeleteOpen(false);
+      await onTicketUpdated?.();
+      onBack?.();
+    } catch (err) {
+      setConfirmDeleteOpen(false);
+      setSnackbar({
+        open: true,
+        message: err.message || "No se pudo eliminar el ticket.",
+        severity: "error",
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const isClosed = ticket?.estado === "CERRADO";
 
@@ -345,6 +374,18 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
               >
                 Cerrar Ticket
               </Button>
+              {isSupervisor && (
+                <Button
+                  variant="contained"
+                  color="error"
+                  startIcon={<DeleteOutlineOutlined />}
+                  fullWidth
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  disabled={actionLoading}
+                >
+                  Eliminar Ticket
+                </Button>
+              )}
             </Stack>
 
             <Menu anchorEl={menuAnchor} open={openMenu === "derivar"} onClose={handleCloseMenu}>
@@ -445,6 +486,33 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
           </Box>
         </Paper>
       </Stack>
+
+      <Dialog
+        open={confirmDeleteOpen}
+        onClose={() => !actionLoading && setConfirmDeleteOpen(false)}
+        aria-labelledby="confirm-delete-ticket-title"
+      >
+        <DialogTitle id="confirm-delete-ticket-title">Eliminar ticket #{ticket.id}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            ¿Estás seguro de que querés eliminar el ticket <strong>&ldquo;{ticket.titulo}&rdquo;</strong>?
+            Esta acción eliminará también su historial de mensajes y no se puede deshacer.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setConfirmDeleteOpen(false)} disabled={actionLoading}>
+            Cancelar
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleEliminar}
+            disabled={actionLoading}
+          >
+            {actionLoading ? "Eliminando..." : "Eliminar"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Snackbar
         open={snackbar.open}
