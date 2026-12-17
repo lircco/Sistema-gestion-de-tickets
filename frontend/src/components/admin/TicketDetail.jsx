@@ -495,8 +495,9 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
         <DialogTitle id="confirm-delete-ticket-title">Eliminar ticket #{ticket.id}</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            ¿Estás seguro de que querés eliminar el ticket <strong>&ldquo;{ticket.titulo}&rdquo;</strong>?
-            Esta acción eliminará también su historial de mensajes y no se puede deshacer.
+            ¿Estás seguro de que querés eliminar el ticket{" "}
+            <strong>&ldquo;{ticket.titulo}&rdquo;</strong>? Esta acción eliminará también su
+            historial de mensajes y no se puede deshacer.
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
