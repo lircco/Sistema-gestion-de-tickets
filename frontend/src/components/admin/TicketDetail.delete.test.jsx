@@ -5,6 +5,22 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import TicketDetail from "./TicketDetail";
 import { api } from "../../lib/api";
 
+vi.mock("@mui/icons-material", () => {
+  const Icon = () => <span />;
+  return {
+    ArrowBack: Icon,
+    CallSplitOutlined: Icon,
+    SwapHorizOutlined: Icon,
+    HighlightOffOutlined: Icon,
+    DeleteOutlineOutlined: Icon,
+    PrintOutlined: Icon,
+    SendOutlined: Icon,
+    PriorityHighOutlined: Icon,
+    AttachFileOutlined: Icon,
+    LockOutlined: Icon,
+  };
+});
+
 vi.mock("../../lib/api", () => ({
   api: {
     getAreas: vi.fn().mockResolvedValue([{ id: 1, nombre: "Soporte Técnico" }]),
