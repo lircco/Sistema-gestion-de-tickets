@@ -95,7 +95,7 @@ export default function UserDashboard({ onLogout, user, mode, onToggleMode }) {
             element={
               <UserTicketDetail
                 tickets={tickets}
-                user={{ name: displayName }}
+                user={{ ...user, name: displayName }}
                 onBack={() => navigate("/tickets")}
                 onTicketUpdated={loadTickets}
               />
