@@ -208,6 +208,62 @@ class TicketDetailDatosRealesTests(APITestCase):
         self.assertEqual(respuesta['mensaje'], 'Ya lo estamos revisando')
         self.assertEqual(respuesta['autor_nombre'], 'Carlos Diaz')
         self.assertEqual(respuesta['autor_rol'], 'STAFF')
+        self.assertEqual(respuesta['autor_area'], 'Soporte IT')
+
+
+class RespuestaAreaAutorTests(APITestCase):
+    def setUp(self):
+        self.soporte = Area.objects.create(nombre="Soporte")
+        self.alumnado = Area.objects.create(nombre="Alumnado")
+        self.categoria = Categoria.objects.create(nombre="General")
+        self.alumno = Usuario.objects.create_user(
+            username="alu", password="x", rol=Usuario.Roles.ESTUDIANTE, first_name="Juan", last_name="Perez"
+        )
+        self.staff = Usuario.objects.create_user(
+            username="ana", password="x", rol=Usuario.Roles.STAFF, area=self.soporte,
+            first_name="Ana", last_name="Martínez"
+        )
+        self.ticket = Ticket.objects.create(
+            titulo="t", descripcion="d", creado_por=self.alumno,
+            area_responsable=self.soporte, categoria=self.categoria
+        )
+
+    def _respuestas(self):
+        self.client.force_authenticate(user=self.alumno)
+        response = self.client.get(reverse('ticket-detail', args=[self.ticket.id]))
+        return response.data['respuestas']
+
+    def test_respuesta_conserva_el_area_del_autor_aunque_el_ticket_se_derive(self):
+        Respuesta.objects.create(ticket=self.ticket, autor=self.staff, mensaje="Preguntá en alumnado")
+        self.ticket.area_responsable = self.alumnado
+        self.ticket.save()
+        self.staff.area = self.alumnado
+        self.staff.save()
+
+        respuesta = self._respuestas()[0]
+        self.assertEqual(respuesta['autor_nombre'], 'Ana Martínez')
+        self.assertEqual(respuesta['autor_area'], 'Soporte')
+
+    def test_endpoint_responder_guarda_el_area_del_staff(self):
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.post(
+            reverse('ticket-responder', args=[self.ticket.id]), {'mensaje': 'Hola'}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['autor_area'], 'Soporte')
+        self.assertEqual(Respuesta.objects.get().area_autor, self.soporte)
+
+    def test_respuesta_de_estudiante_no_tiene_area(self):
+        Respuesta.objects.create(ticket=self.ticket, autor=self.alumno, mensaje="Gracias")
+        self.assertIsNone(self._respuestas()[0]['autor_area'])
+
+    def test_respuestas_salen_en_orden_cronologico_aunque_se_actualicen(self):
+        primera = Respuesta.objects.create(ticket=self.ticket, autor=self.staff, mensaje="1")
+        Respuesta.objects.create(ticket=self.ticket, autor=self.alumno, mensaje="2")
+        Respuesta.objects.create(ticket=self.ticket, autor=self.staff, mensaje="3")
+        primera.save()
+
+        self.assertEqual([r['mensaje'] for r in self._respuestas()], ["1", "2", "3"])
 
 
 class TicketAccionesRapidasTests(APITestCase):

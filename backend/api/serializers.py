@@ -89,10 +89,21 @@ class RespuestaSerializer(serializers.ModelSerializer):
     autor_rol = serializers.CharField(source='autor.rol', read_only=True)
     autor_dni = serializers.CharField(source='autor.dni', read_only=True)
     autor_foto_perfil = serializers.SerializerMethodField()
+    autor_area = serializers.SerializerMethodField()
 
     class Meta:
         model = Respuesta
-        fields = ['id', 'mensaje', 'creado_el', 'autor_nombre', 'autor_rol', 'autor_dni', 'autor_foto_perfil']
+        fields = [
+            'id', 'mensaje', 'creado_el', 'autor_nombre', 'autor_rol', 'autor_dni',
+            'autor_foto_perfil', 'autor_area',
+        ]
+
+    def get_autor_area(self, obj):
+        # Solo el personal (STAFF/SUPERVISOR) responde "desde un área".
+        if obj.autor.rol == 'ESTUDIANTE':
+            return None
+        area = obj.area_autor or obj.autor.area
+        return area.nombre if area else None
 
     def get_autor_nombre(self, obj):
         nombre = f"{obj.autor.first_name} {obj.autor.last_name}".strip()
