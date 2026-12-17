@@ -7,6 +7,9 @@ import {
   computeCategoriaDistribution,
   computeSlaEnRiesgo,
   computeResolvedRate,
+  computeAreaBreakdown,
+  computeCategoriaBreakdown,
+  computeStatusAndPriorityBreakdown,
 } from "./utils";
 
 describe("cn utility", () => {
@@ -166,5 +169,67 @@ describe("computeResolvedRate", () => {
 
   it("handles an empty ticket list without dividing by zero", () => {
     expect(computeResolvedRate([])).toEqual({ cerrados: 0, total: 0, percent: 0 });
+  });
+});
+
+describe("computeAreaBreakdown", () => {
+  it("computes counts by status and average lead time per area", () => {
+    const tickets = [
+      {
+        area_nombre: "Soporte Técnico",
+        estado: "CERRADO",
+        creado_el: "2026-01-01T00:00:00Z",
+        actualizado_el: "2026-01-01T08:00:00Z",
+      },
+      { area_nombre: "Soporte Técnico", estado: "ABIERTO" },
+      { area_nombre: "Alumnado", estado: "EN_PROGRESO" },
+    ];
+    expect(computeAreaBreakdown(tickets)).toEqual([
+      {
+        area: "Soporte Técnico",
+        total: 2,
+        abiertos: 1,
+        enProgreso: 0,
+        cerrados: 1,
+        avgLeadTimeHours: 8,
+      },
+      {
+        area: "Alumnado",
+        total: 1,
+        abiertos: 0,
+        enProgreso: 1,
+        cerrados: 0,
+        avgLeadTimeHours: null,
+      },
+    ]);
+  });
+});
+
+describe("computeCategoriaBreakdown", () => {
+  it("returns count and percentage per category sorted descending", () => {
+    const tickets = [
+      { categoria_nombre: "Sistemas" },
+      { categoria_nombre: "Sistemas" },
+      { categoria_nombre: "Sistemas" },
+      { categoria_nombre: "Becas" },
+    ];
+    expect(computeCategoriaBreakdown(tickets)).toEqual([
+      { categoria: "Sistemas", count: 3, percent: 75 },
+      { categoria: "Becas", count: 1, percent: 25 },
+    ]);
+  });
+});
+
+describe("computeStatusAndPriorityBreakdown", () => {
+  it("counts tickets grouped by status and priority", () => {
+    const tickets = [
+      { estado: "ABIERTO", prioridad: "ALTA" },
+      { estado: "EN_PROGRESO", prioridad: "ALTA" },
+      { estado: "CERRADO", prioridad: "BAJA" },
+    ];
+    expect(computeStatusAndPriorityBreakdown(tickets)).toEqual({
+      status: { ABIERTO: 1, EN_PROGRESO: 1, CERRADO: 1 },
+      priority: { ALTA: 2, MEDIA: 0, BAJA: 1 },
+    });
   });
 });

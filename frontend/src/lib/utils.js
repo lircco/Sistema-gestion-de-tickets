@@ -73,3 +73,71 @@ export function computeResolvedRate(tickets) {
   const cerrados = tickets.filter((t) => t.estado === "CERRADO").length;
   return { cerrados, total, percent: total === 0 ? 0 : Math.round((cerrados / total) * 100) };
 }
+
+// Desglose por área administrativa para tablas e informes impresos.
+export function computeAreaBreakdown(tickets) {
+  const byArea = new Map();
+  for (const t of tickets) {
+    const area = t.area_nombre || "Sin área asignada";
+    const entry = byArea.get(area) || {
+      area,
+      total: 0,
+      abiertos: 0,
+      enProgreso: 0,
+      cerrados: 0,
+      leadSum: 0,
+      leadCount: 0,
+    };
+    entry.total += 1;
+    if (t.estado === "ABIERTO") entry.abiertos += 1;
+    else if (t.estado === "EN_PROGRESO") entry.enProgreso += 1;
+    else if (t.estado === "CERRADO") {
+      entry.cerrados += 1;
+      if (t.creado_el && t.actualizado_el) {
+        const hours = Math.max((new Date(t.actualizado_el) - new Date(t.creado_el)) / 3600000, 0);
+        entry.leadSum += hours;
+        entry.leadCount += 1;
+      }
+    }
+    byArea.set(area, entry);
+  }
+  return [...byArea.values()]
+    .map(({ area, total, abiertos, enProgreso, cerrados, leadSum, leadCount }) => ({
+      area,
+      total,
+      abiertos,
+      enProgreso,
+      cerrados,
+      avgLeadTimeHours: leadCount > 0 ? leadSum / leadCount : null,
+    }))
+    .sort((a, b) => b.total - a.total || a.area.localeCompare(b.area));
+}
+
+// Distribución de tickets por categoría con cantidad y porcentaje.
+export function computeCategoriaBreakdown(tickets) {
+  const total = tickets.length;
+  if (total === 0) return [];
+  const byCategoria = new Map();
+  for (const t of tickets) {
+    const cat = t.categoria_nombre || "Sin categoría";
+    byCategoria.set(cat, (byCategoria.get(cat) || 0) + 1);
+  }
+  return [...byCategoria.entries()]
+    .map(([categoria, count]) => ({
+      categoria,
+      count,
+      percent: Math.round((count / total) * 100),
+    }))
+    .sort((a, b) => b.count - a.count || a.categoria.localeCompare(b.categoria));
+}
+
+// Conteo de tickets por estado y por prioridad.
+export function computeStatusAndPriorityBreakdown(tickets) {
+  const status = { ABIERTO: 0, EN_PROGRESO: 0, CERRADO: 0 };
+  const priority = { ALTA: 0, MEDIA: 0, BAJA: 0 };
+  for (const t of tickets) {
+    if (t.estado in status) status[t.estado] += 1;
+    if (t.prioridad in priority) priority[t.prioridad] += 1;
+  }
+  return { status, priority };
+}
