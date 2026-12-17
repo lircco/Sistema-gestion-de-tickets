@@ -34,6 +34,7 @@ import {
 import DetailRow from "../shared/DetailRow";
 import ChatBubble from "../shared/ChatBubble";
 import ClosedChatNotice from "../shared/ClosedChatNotice";
+import TicketPrintSheet from "../shared/TicketPrintSheet";
 import usePolling from "../../hooks/use-polling";
 import { api } from "../../lib/api";
 import { ESTADO_LABELS } from "../../lib/estados";
@@ -163,84 +164,12 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
     [ticket.creado_por_first_name, ticket.creado_por_last_name].filter(Boolean).join(" ") ||
     ticket.creado_por_nombre;
 
-  const intervencionesStaff = (ticket.respuestas || [])
-    .filter((r) => r.autor_rol === "STAFF" || r.autor_rol === "SUPERVISOR")
-    .reduce((acc, r) => {
-      if (!acc.some((item) => item.nombre === r.autor_nombre)) {
-        acc.push({
-          nombre: r.autor_nombre,
-          rol: ROL_LABELS[r.autor_rol] || r.autor_rol,
-          dni: r.autor_dni,
-        });
-      }
-      return acc;
-    }, []);
-
   return (
     <Stack spacing={2.5}>
-      {/* Vista de Impresión Exclusiva (Issue #93) */}
-      <Paper className="print-only" sx={{ p: 2.5, border: "1px solid #ccc" }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
-          Comprobante de Ticket #{ticket.id}
-        </Typography>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-          {ticket.titulo}
-        </Typography>
-        <Divider sx={{ mb: 2 }} />
-        <Stack direction="row" spacing={4} sx={{ mb: 1.5 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Información del Estudiante (Solicitante)
-            </Typography>
-            <Typography variant="body2">
-              <strong>Nombre y Apellido:</strong> {solicitanteNombre}
-            </Typography>
-            <Typography variant="body2">
-              <strong>DNI:</strong> {ticket.creado_por_dni || "No registrado"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Email:</strong> {ticket.creado_por_email || "—"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Usuario:</strong> {ticket.creado_por_nombre}
-            </Typography>
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Información de Destino y Gestión
-            </Typography>
-            <Typography variant="body2">
-              <strong>Área asignada:</strong> {ticket.area_nombre || "—"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Categoría:</strong> {ticket.categoria_nombre || "—"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Estado:</strong> {ESTADO_LABELS[ticket.estado] || ticket.estado}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Prioridad:</strong> {ticket.prioridad}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Fecha de creación:</strong> {new Date(ticket.creado_el).toLocaleString()}
-            </Typography>
-          </Box>
-        </Stack>
-        {intervencionesStaff.length > 0 && (
-          <Box sx={{ mt: 1.5, pt: 1.5, borderTop: "1px dashed #ccc" }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Personal de Staff Interviniente:
-            </Typography>
-            {intervencionesStaff.map((staff, idx) => (
-              <Typography key={idx} variant="body2">
-                • {staff.nombre} ({staff.rol}) — DNI: {staff.dni || "No registrado"}
-              </Typography>
-            ))}
-          </Box>
-        )}
-      </Paper>
+      <TicketPrintSheet ticket={ticket} viewer={admin} />
 
       <Stack
+        className="no-print"
         direction={{ xs: "column", sm: "row" }}
         spacing={1.5}
         sx={{ alignItems: { xs: "stretch", sm: "center" } }}
@@ -280,7 +209,7 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
         </Stack>
       </Stack>
 
-      <Stack direction={{ xs: "column", lg: "row" }} spacing={2.5}>
+      <Stack className="no-print" direction={{ xs: "column", lg: "row" }} spacing={2.5}>
         <Stack
           spacing={2.5}
           sx={{ width: { xs: "100%", lg: 280 }, flexShrink: 0, order: { xs: 2, lg: 0 } }}
