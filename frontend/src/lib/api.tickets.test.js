@@ -47,3 +47,46 @@ describe("api.getTickets", () => {
     await expect(api.getTickets()).rejects.toThrow("Error al cargar los tickets");
   });
 });
+
+describe("api.deleteTicket", () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    localStorage.setItem("access_token", "tok");
+  });
+
+  it("envía DELETE con token y resuelve true ante 204 No Content", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 204 });
+
+    const result = await api.deleteTicket(42);
+
+    expect(result).toBe(true);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0][0]).toContain("tickets/42/");
+    expect(mockFetch.mock.calls[0][1].method).toBe("DELETE");
+    expect(mockFetch.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
+  });
+
+  it("propaga el mensaje de error del servidor cuando falla", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ detail: "Solo un supervisor puede eliminar tickets." }),
+    });
+
+    await expect(api.deleteTicket(42)).rejects.toThrow(
+      "Solo un supervisor puede eliminar tickets.",
+    );
+  });
+
+  it("usa un mensaje por defecto si la respuesta de error no es JSON", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new Error("no json");
+      },
+    });
+
+    await expect(api.deleteTicket(42)).rejects.toThrow("No se pudo eliminar el ticket");
+  });
+});
