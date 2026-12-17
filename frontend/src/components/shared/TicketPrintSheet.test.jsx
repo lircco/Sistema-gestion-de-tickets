@@ -97,7 +97,9 @@ describe("TicketPrintSheet — Impresión institucional de tickets para Alumno, 
 
     const printBtn = screen.getByTitle("Imprimir ticket");
     expect(printBtn.closest(".no-print")).not.toBeNull();
-    expect(screen.getByRole("button", { name: /Enviar Mensaje/i }).closest(".no-print")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Enviar Mensaje/i }).closest(".no-print"),
+    ).not.toBeNull();
 
     const sheet = screen.getByTestId("ticket-print-sheet");
     expect(sheet).toHaveClass("print-only");
@@ -111,9 +113,7 @@ describe("TicketPrintSheet — Impresión institucional de tickets para Alumno, 
     expect(within(sheet).getByText("4. Descripción Inicial de la Solicitud")).toBeInTheDocument();
     expect(within(sheet).getByText("5. Historial de Conversación (2)")).toBeInTheDocument();
     expect(within(sheet).getAllByText(/captura_error_502_campus\.png/).length).toBeGreaterThan(0);
-    expect(
-      within(sheet).getByText(/Detectamos un pico de carga en Moodle/),
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText(/Detectamos un pico de carga en Moodle/)).toBeInTheDocument();
     expect(within(sheet).queryByText("Enviar Mensaje")).not.toBeInTheDocument();
 
     fireEvent.click(printBtn);
@@ -149,8 +149,12 @@ describe("TicketPrintSheet — Impresión institucional de tickets para Alumno, 
 
     const printBtn = screen.getByTitle("Imprimir ticket");
     expect(printBtn.closest(".no-print")).not.toBeNull();
-    expect(screen.getByRole("button", { name: /Derivar Ticket/i }).closest(".no-print")).not.toBeNull();
-    expect(screen.getByRole("button", { name: /Cerrar Ticket/i }).closest(".no-print")).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Derivar Ticket/i }).closest(".no-print"),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Cerrar Ticket/i }).closest(".no-print"),
+    ).not.toBeNull();
 
     const sheet = screen.getByTestId("ticket-print-sheet");
     expect(within(sheet).getByText(/Pedro Martínez \(Staff de Área\)/)).toBeInTheDocument();
