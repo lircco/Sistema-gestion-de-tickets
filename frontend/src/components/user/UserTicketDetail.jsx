@@ -15,6 +15,7 @@ import { ArrowBack, AttachFileOutlined, SendOutlined, PrintOutlined } from "@mui
 import DetailRow from "../shared/DetailRow";
 import ChatBubble from "../shared/ChatBubble";
 import ClosedChatNotice from "../shared/ClosedChatNotice";
+import TicketPrintSheet from "../shared/TicketPrintSheet";
 import usePolling from "../../hooks/use-polling";
 
 const CHAT_POLL_MS = 5000;
@@ -70,51 +71,10 @@ export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdate
 
   return (
     <Stack spacing={2.5}>
-      {/* Vista de Impresión Exclusiva (Issue #93) */}
-      <Paper className="print-only" sx={{ p: 2.5, border: "1px solid #ccc" }}>
-        <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
-          Comprobante de Ticket #{ticket.id}
-        </Typography>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
-          {ticket.titulo}
-        </Typography>
-        <Divider sx={{ mb: 2 }} />
-        <Stack direction="row" spacing={4} sx={{ mb: 1.5 }}>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Información del Estudiante
-            </Typography>
-            <Typography variant="body2">
-              <strong>Nombre y Apellido:</strong> {solicitanteNombre}
-            </Typography>
-            <Typography variant="body2">
-              <strong>DNI:</strong> {ticket.creado_por_dni || "No registrado"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Email:</strong> {ticket.creado_por_email || "—"}
-            </Typography>
-          </Box>
-          <Box sx={{ flex: 1 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-              Destinatario y Estado
-            </Typography>
-            <Typography variant="body2">
-              <strong>Área asignada:</strong> {ticket.area_nombre || "—"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Categoría:</strong> {ticket.categoria_nombre || "—"}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Estado:</strong> {ticket.estado}
-            </Typography>
-            <Typography variant="body2">
-              <strong>Fecha de creación:</strong> {new Date(ticket.creado_el).toLocaleString()}
-            </Typography>
-          </Box>
-        </Stack>
-      </Paper>
+      <TicketPrintSheet ticket={ticket} viewer={{ ...user, rol: user?.rol || "ESTUDIANTE" }} />
 
       <Stack
+        className="no-print"
         direction={{ xs: "column", sm: "row" }}
         spacing={1.5}
         sx={{ alignItems: { xs: "stretch", sm: "center" } }}
@@ -160,7 +120,7 @@ export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdate
         </Stack>
       </Stack>
 
-      <Stack direction={{ xs: "column", lg: "row" }} spacing={2.5}>
+      <Stack className="no-print" direction={{ xs: "column", lg: "row" }} spacing={2.5}>
         <Paper
           sx={{
             p: { xs: 2, sm: 2.5 },
