@@ -1,18 +1,21 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, act } from "@testing-library/react";
 import { AuthProvider, useAuth } from "./AuthContext";
-import { api } from "./api";
+import { api, setOnSessionExpired } from "./api";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
-// Mock the api module
+let expiredHandler = null;
+
 vi.mock("./api", () => ({
   api: {
     getMe: vi.fn(),
     logout: vi.fn(),
   },
+  setOnSessionExpired: vi.fn((cb) => {
+    expiredHandler = cb;
+  }),
 }));
 
-// A test component to consume the context
 function TestComponent() {
   const { user, isLoadingUser, logout } = useAuth();
 
@@ -30,6 +33,7 @@ function TestComponent() {
 describe("AuthContext", () => {
   beforeEach(() => {
     localStorage.clear();
+    expiredHandler = null;
     vi.clearAllMocks();
   });
 
@@ -37,20 +41,7 @@ describe("AuthContext", () => {
     vi.restoreAllMocks();
   });
 
-  it("provides null user initially if no token", () => {
-    render(
-      <AuthProvider>
-        <TestComponent />
-      </AuthProvider>,
-    );
-
-    // No token in localStorage, so it shouldn't load
-    expect(screen.getByText("No User")).toBeDefined();
-    expect(api.getMe).not.toHaveBeenCalled();
-  });
-
-  it("fetches user profile if token is present", async () => {
-    localStorage.setItem("access_token", "fake-token");
+  it("consults /api/me via HttpOnly cookies and sets user when session is valid", async () => {
     api.getMe.mockResolvedValueOnce({ username: "testuser" });
 
     render(
@@ -59,20 +50,20 @@ describe("AuthContext", () => {
       </AuthProvider>,
     );
 
-    // Initially loading
     expect(screen.getByText("Loading...")).toBeDefined();
 
-    // Then user is loaded
     await waitFor(() => {
       expect(screen.getByText("User: testuser")).toBeDefined();
     });
 
-    expect(api.getMe).toHaveBeenCalledTimes(1);
+    expect(api.getMe).toHaveBeenCalledWith({ skipSessionExpiredRedirect: true });
+    expect(setOnSessionExpired).toHaveBeenCalled();
   });
 
-  it("clears token and sets user to null if getMe fails", async () => {
-    localStorage.setItem("access_token", "fake-token");
-    api.getMe.mockRejectedValueOnce(new Error("Invalid token"));
+  it("sets user to null and clears legacy localStorage if getMe fails", async () => {
+    localStorage.setItem("access_token", "legacy-token");
+    localStorage.setItem("refresh_token", "legacy-refresh");
+    api.getMe.mockRejectedValueOnce(new Error("Unauthorized"));
 
     render(
       <AuthProvider>
@@ -85,5 +76,28 @@ describe("AuthContext", () => {
     });
 
     expect(localStorage.getItem("access_token")).toBeNull();
+    expect(localStorage.getItem("refresh_token")).toBeNull();
+  });
+
+  it("clears user when session expiration callback fires", async () => {
+    api.getMe.mockResolvedValueOnce({ username: "testuser" });
+
+    render(
+      <AuthProvider>
+        <TestComponent />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("User: testuser")).toBeDefined();
+    });
+
+    act(() => {
+      expiredHandler?.();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("No User")).toBeDefined();
+    });
   });
 });

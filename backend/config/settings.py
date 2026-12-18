@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "api",
 ]
@@ -155,6 +156,8 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
     "CORS_ALLOWED_ORIGINS",
     "http://localhost:5173,https://app2.academia.ar",
 ).split(",")
+# Necesario para que el navegador envíe y reciba cookies HttpOnly (JWT) entre orígenes permitidos.
+CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = os.environ.get(
     "CSRF_TRUSTED_ORIGINS",
@@ -216,7 +219,7 @@ AUTH_THROTTLE_RATE = "10000/minute" if _TESTING else os.environ.get("AUTH_THROTT
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "api.auth.CookieJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_THROTTLE_CLASSES": ("api.throttling.AutenticacionRateThrottle",),
@@ -226,13 +229,31 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.environ["THROTTLE_NUM_PROXIES"]) if os.environ.get("THROTTLE_NUM_PROXIES") else None,
 }
 
-# Configuración opcional para que los tokens duren más tiempo (por defecto duran 5 minutos)
+# Configuración de JWT con vida corta de access token, rotación y blacklist de refresh tokens.
 from datetime import timedelta
 
+JWT_ACCESS_TOKEN_MINUTES = int(os.environ.get("JWT_ACCESS_TOKEN_MINUTES", "15"))
+JWT_REFRESH_TOKEN_DAYS = int(os.environ.get("JWT_REFRESH_TOKEN_DAYS", "7"))
+
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=JWT_ACCESS_TOKEN_MINUTES),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=JWT_REFRESH_TOKEN_DAYS),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+# Cookies HttpOnly para entrega/renovación segura de JWT (configurable por entorno).
+JWT_AUTH_COOKIE = os.environ.get("JWT_AUTH_COOKIE", "access_token")
+JWT_AUTH_REFRESH_COOKIE = os.environ.get("JWT_AUTH_REFRESH_COOKIE", "refresh_token")
+JWT_AUTH_COOKIE_PATH = os.environ.get("JWT_AUTH_COOKIE_PATH", "/")
+JWT_AUTH_REFRESH_COOKIE_PATH = os.environ.get("JWT_AUTH_REFRESH_COOKIE_PATH", "/api/")
+JWT_AUTH_COOKIE_SAMESITE = os.environ.get("JWT_AUTH_COOKIE_SAMESITE", "Lax")
+JWT_AUTH_COOKIE_DOMAIN = os.environ.get("JWT_AUTH_COOKIE_DOMAIN") or None
+_jwt_cookie_secure_env = os.environ.get("JWT_COOKIE_SECURE")
+if _jwt_cookie_secure_env is not None and _jwt_cookie_secure_env != "":
+    JWT_AUTH_COOKIE_SECURE = _jwt_cookie_secure_env.lower() == "true"
+else:
+    JWT_AUTH_COOKIE_SECURE = DJANGO_HTTPS
 
 AUTHENTICATION_BACKENDS = ['api.auth.CustomAuthBackend', 'django.contrib.auth.backends.ModelBackend']

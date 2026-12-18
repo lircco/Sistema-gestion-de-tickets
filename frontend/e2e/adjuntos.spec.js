@@ -58,11 +58,13 @@ test.describe("Adjuntos", () => {
 
   test("el backend rechaza tipos de archivo no permitidos incluido SVG", async ({ page }) => {
     await loginAlumno(page);
-    const token = await page.evaluate(() => localStorage.getItem("access_token"));
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
     const api = "http://localhost:8000/api";
-    const [area] = await (await page.request.get(`${api}/areas/`, { headers })).json();
-    const [categoria] = await (await page.request.get(`${api}/categorias/`, { headers })).json();
+    // page.request comparte automáticamente las cookies HttpOnly de la sesión del navegador.
+    const [area] = await (await page.request.get(`${api}/areas/`)).json();
+    const [categoria] = await (await page.request.get(`${api}/categorias/`)).json();
+    const cookies = await page.context().cookies();
+    const csrfCookie = cookies.find((c) => c.name === "csrftoken");
+    const headers = csrfCookie ? { "X-CSRFToken": csrfCookie.value } : {};
 
     for (const archivo of [
       { name: "script.html", mimeType: "text/html", buffer: Buffer.from("<script></script>") },
