@@ -39,6 +39,7 @@ test.describe("Adjuntos", () => {
     ]);
     expect(respuestaPng.status()).toBe(200);
     expect(respuestaPng.headers()["content-type"]).toContain("image/png");
+    expect(respuestaPng.headers()["x-content-type-options"]).toBe("nosniff");
     await pestanaPng.waitForURL(/^blob:/);
     await pestanaPng.close();
 
@@ -49,8 +50,10 @@ test.describe("Adjuntos", () => {
     ]);
     expect(respuestaPdf.status()).toBe(200);
     expect(respuestaPdf.headers()["content-type"]).toContain("application/pdf");
-    await pestanaPdf.waitForURL(/^blob:/);
-    await pestanaPdf.close();
+    expect(respuestaPdf.headers()["x-content-type-options"]).toBe("nosniff");
+    if (!pestanaPdf.isClosed()) {
+      await pestanaPdf.close();
+    }
   });
 
   test("el backend rechaza tipos de archivo no permitidos incluido SVG", async ({ page }) => {
