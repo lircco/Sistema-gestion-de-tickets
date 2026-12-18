@@ -22,6 +22,7 @@ const CHAT_POLL_MS = 5000;
 const CLOSED_POLL_MS = 15000;
 
 import { api } from "../../lib/api";
+import { getTicketAdjuntos, formatFileSize } from "../../lib/adjuntos";
 import { etiquetaAutorMensaje } from "../../lib/utils";
 import { estadoLabel } from "../../lib/estados";
 import { StatusBadge, PriorityBadge } from "../shared/Badges";
@@ -137,23 +138,40 @@ export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdate
           <DetailRow label="DNI Solicitante" value={ticket.creado_por_dni || "—"} />
           <DetailRow label="Prioridad" value={ticket.prioridad} />
           <DetailRow label="Estado" value={estadoLabel(ticket.estado).toUpperCase()} />
-          {ticket.archivo_adjunto &&
-            ticket.archivo_adjunto !== "null" &&
-            ticket.archivo_adjunto !== "" && (
+          {(() => {
+            const adjuntos = getTicketAdjuntos(ticket);
+            if (adjuntos.length === 0) return null;
+            return (
               <>
                 <Divider sx={{ my: 1.5 }} />
-                <Chip
-                  size="small"
-                  clickable
-                  onClick={() => {
-                    api.abrirAdjunto(ticket.id).catch(() => alert("No se pudo abrir el adjunto."));
-                  }}
-                  icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
-                  label="Ver adjunto"
-                  sx={{ fontSize: 11 }}
-                />
+                <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 1 }}>
+                  Adjuntos ({adjuntos.length})
+                </Typography>
+                <Stack spacing={0.75}>
+                  {adjuntos.map((adj, idx) => {
+                    const size = formatFileSize(adj.tamano);
+                    const label = size ? `${adj.nombre_original} (${size})` : adj.nombre_original;
+                    return (
+                      <Chip
+                        key={adj.id ?? `legacy-${idx}`}
+                        size="small"
+                        clickable
+                        onClick={() => {
+                          api
+                            .abrirAdjunto(ticket.id, adj.id)
+                            .catch(() => alert("No se pudo abrir el adjunto."));
+                        }}
+                        icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
+                        label={label}
+                        title={label}
+                        sx={{ fontSize: 11, justifyContent: "flex-start", maxWidth: "100%" }}
+                      />
+                    );
+                  })}
+                </Stack>
               </>
-            )}
+            );
+          })()}
         </Paper>
 
         <Paper sx={{ flex: 1, p: { xs: 2, md: 3 }, minWidth: 0 }}>

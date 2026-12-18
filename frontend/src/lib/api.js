@@ -2,27 +2,137 @@
 const API = import.meta.env.VITE_API_URL ?? "";
 const BASE_URL = `${API}/api/`;
 
-// Pedido a la API con el token guardado (si hay). `body` puede ser un objeto, que se
-// envía como JSON, o un FormData, para el que fetch arma el multipart solo.
-const authFetch = (path, { method = "GET", body } = {}) => {
-  const headers = {};
-  const token = localStorage.getItem("access_token");
-  if (token) headers.Authorization = `Bearer ${token}`;
+let refreshPromise = null;
+let onSessionExpiredCallback = null;
+let redirectHandler = (url) => {
+  if (typeof window !== "undefined" && window.location) {
+    try {
+      window.location.assign(url);
+    } catch {
+      // jsdom no implementa navegación completa
+    }
+  }
+};
 
-  const init = { method, headers };
+export function setOnSessionExpired(callback) {
+  onSessionExpiredCallback = callback;
+}
+
+export function setRedirectHandler(handler) {
+  redirectHandler = handler;
+}
+
+function clearLegacyTokens() {
+  try {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+  } catch {
+    // Storage puede no estar disponible en entornos restringidos
+  }
+}
+
+function handleSessionExpired(redirect = true) {
+  clearLegacyTokens();
+  onSessionExpiredCallback?.();
+  if (redirect && typeof window !== "undefined" && window.location?.pathname !== "/login") {
+    redirectHandler?.("/login");
+  }
+}
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
+
+function getCsrfToken() {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  const match = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("csrftoken="));
+  return match ? decodeURIComponent(match.slice("csrftoken=".length)) : null;
+}
+
+function attachCsrfHeader(headers, method) {
+  if (SAFE_METHODS.has(String(method || "GET").toUpperCase())) return;
+  const csrf = getCsrfToken();
+  if (csrf) {
+    headers["X-CSRFToken"] = csrf;
+  }
+}
+
+// Cola/mutex de refresh: si múltiples requests devuelven 401 a la vez, se dispara
+// un único POST /api/token/refresh/ y todos esperan su resolución.
+async function refreshSession() {
+  if (!refreshPromise) {
+    const headers = { "Content-Type": "application/json" };
+    attachCsrfHeader(headers, "POST");
+    refreshPromise = fetch(`${BASE_URL}token/refresh/`, {
+      method: "POST",
+      credentials: "include",
+      headers,
+      body: JSON.stringify({}),
+    })
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error("Sesión expirada");
+        }
+        return true;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
+// Pedido autenticado a la API usando cookies HttpOnly (`credentials: "include"`).
+// `body` puede ser un objeto (JSON) o un FormData (multipart).
+// Si el servidor responde 401, renueva la sesión una única vez mediante refresh mutex y reintenta.
+const authFetch = async (
+  path,
+  {
+    method = "GET",
+    body,
+    _retry = false,
+    skipAuthRefresh = false,
+    skipSessionExpiredRedirect = false,
+  } = {},
+) => {
+  const headers = {};
+  attachCsrfHeader(headers, method);
+  const init = { method, headers, credentials: "include" };
+
   if (body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(body);
   }
-  return fetch(`${BASE_URL}${path}`, init);
+
+  const response = await fetch(`${BASE_URL}${path}`, init);
+
+  if (response.status === 401 && !_retry && !skipAuthRefresh) {
+    try {
+      await refreshSession();
+      return authFetch(path, {
+        method,
+        body,
+        _retry: true,
+        skipAuthRefresh: true,
+        skipSessionExpiredRedirect,
+      });
+    } catch {
+      handleSessionExpired(!skipSessionExpiredRedirect);
+      return response;
+    }
+  }
+
+  return response;
 };
 
 export const api = {
   login: async (username, password) => {
     const response = await fetch(`${BASE_URL}token/`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
     });
@@ -31,16 +141,12 @@ export const api = {
       throw new Error("Credenciales incorrectas o usuario inexistente");
     }
 
-    const tokenData = await response.json();
-    localStorage.setItem("access_token", tokenData.access);
-    localStorage.setItem("refresh_token", tokenData.refresh);
+    // Limpia tokens legados si quedaron de versiones anteriores.
+    clearLegacyTokens();
 
-    const profileResponse = await fetch(`${BASE_URL}me/`, {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${tokenData.access}`,
-      },
+    const profileResponse = await authFetch("me/", {
+      skipAuthRefresh: true,
+      skipSessionExpiredRedirect: true,
     });
 
     if (!profileResponse.ok) {
@@ -64,6 +170,7 @@ export const api = {
   ) => {
     const response = await fetch(`${BASE_URL}registro/`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         username,
@@ -167,12 +274,16 @@ export const api = {
     return await response.json();
   },
 
-  // 6d. ABRIR EL ADJUNTO DE UN TICKET (se descarga con el token y se abre en otra pestaña)
-  abrirAdjunto: async (ticketId) => {
+  // 6d. ABRIR UN ADJUNTO DE UN TICKET (descarga con cookie HttpOnly como Blob y libera ObjectURL)
+  abrirAdjunto: async (ticketId, adjuntoId = null) => {
     // La pestaña se abre antes del await para que el navegador no la bloquee como popup.
     const ventana = window.open("", "_blank");
+    const path =
+      adjuntoId != null
+        ? `tickets/${ticketId}/adjuntos/${adjuntoId}/`
+        : `tickets/${ticketId}/adjunto/`;
     try {
-      const response = await authFetch(`tickets/${ticketId}/adjunto/`);
+      const response = await authFetch(path);
       if (!response.ok) throw new Error("No se pudo abrir el adjunto");
       const url = URL.createObjectURL(await response.blob());
       if (ventana) ventana.location.href = url;
@@ -185,8 +296,8 @@ export const api = {
   },
 
   // 7. USUARIO ACTUAL
-  getMe: async () => {
-    const response = await authFetch("me/");
+  getMe: async (options = {}) => {
+    const response = await authFetch("me/", options);
     if (!response.ok) throw new Error("No se pudo cargar el usuario actual");
     return await response.json();
   },
@@ -203,13 +314,15 @@ export const api = {
   // 8. CERRAR SESIÓN
   logout: async () => {
     try {
-      await authFetch("logout/", { method: "POST" });
+      await authFetch("logout/", {
+        method: "POST",
+        skipAuthRefresh: true,
+        skipSessionExpiredRedirect: true,
+      });
     } catch (e) {
       console.error("Error al cerrar sesión en el servidor", e);
     } finally {
-      // Siempre limpiamos los tokens locales, incluso si el servidor falla.
-      localStorage.removeItem("access_token");
-      localStorage.removeItem("refresh_token");
+      clearLegacyTokens();
     }
   },
 
@@ -220,10 +333,11 @@ export const api = {
     return await response.json();
   },
 
-  // --- SUMAMOS TU NUEVA FUNCIÓN DE RECUPERACIÓN AQUÍ ---
+  // --- RECUPERACIÓN DE CONTRASEÑA ---
   restablecerPassword: async (email, codigo, nueva_password) => {
     const response = await fetch(`${BASE_URL}auth/restablecer-password/`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, codigo, nueva_password }),
     });
@@ -233,9 +347,11 @@ export const api = {
     }
     return await response.json();
   },
+
   recuperarPassword: async (email) => {
     const response = await fetch(`${BASE_URL}auth/recuperar-password/`, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json",
       },
@@ -288,20 +404,8 @@ export const api = {
 
   // 10. BASE DE CONOCIMIENTO (ARTÍCULOS)
   getArticulos: async (search = "") => {
-    const token = localStorage.getItem("access_token");
-    const headers = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    let url = `${BASE_URL}articulos/`;
-    if (search && search.trim()) {
-      url += `?search=${encodeURIComponent(search.trim())}`;
-    }
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers,
-    });
-
+    const query = search && search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+    const response = await authFetch(`articulos/${query}`);
     if (!response.ok) {
       throw new Error("No se pudieron cargar los artículos de la base de conocimiento");
     }
@@ -309,15 +413,7 @@ export const api = {
   },
 
   getArticulo: async (id) => {
-    const token = localStorage.getItem("access_token");
-    const headers = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const response = await fetch(`${BASE_URL}articulos/${id}/`, {
-      method: "GET",
-      headers,
-    });
-
+    const response = await authFetch(`articulos/${id}/`);
     if (!response.ok) {
       throw new Error("No se pudo cargar el artículo");
     }
@@ -325,15 +421,7 @@ export const api = {
   },
 
   marcarLecturaArticulo: async (id) => {
-    const token = localStorage.getItem("access_token");
-    const headers = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-
-    const response = await fetch(`${BASE_URL}articulos/${id}/leer/`, {
-      method: "POST",
-      headers,
-    });
-
+    const response = await authFetch(`articulos/${id}/leer/`, { method: "POST" });
     if (!response.ok) {
       throw new Error("No se pudo registrar la lectura del artículo");
     }

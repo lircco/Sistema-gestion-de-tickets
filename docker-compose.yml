@@ -59,6 +59,12 @@ services:
       EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
       STAFF_REGISTRATION_CODE: ${STAFF_REGISTRATION_CODE:-}
       PASSWORD_RESET_TIMEOUT: ${PASSWORD_RESET_TIMEOUT:-1800}
+      DJANGO_HTTPS: ${DJANGO_HTTPS:-False}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-15}
+      JWT_REFRESH_TOKEN_DAYS: ${JWT_REFRESH_TOKEN_DAYS:-7}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-}
+      JWT_AUTH_COOKIE_SAMESITE: ${JWT_AUTH_COOKIE_SAMESITE:-Lax}
+      JWT_AUTH_COOKIE_DOMAIN: ${JWT_AUTH_COOKIE_DOMAIN:-}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/1}
       CACHE_KEY_PREFIX: ${CACHE_KEY_PREFIX:-unraftickets}
       SLA_HOURS_ALTA: ${SLA_HOURS_ALTA:-24}
@@ -70,6 +76,7 @@ services:
       LETSENCRYPT_EMAIL: lirccoweb@gmail.com 
     volumes:
       - ./backend/media:/app/media
+      - ./backend/private_media:/app/private_media
     expose:
       - "8000"
     networks:

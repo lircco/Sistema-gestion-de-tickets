@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { api } from "./api";
+import { api, setOnSessionExpired } from "./api";
 
 const AuthContext = createContext(null);
 
@@ -8,21 +8,34 @@ export function AuthProvider({ children }) {
   const [isLoadingUser, setIsLoadingUser] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    if (!token) {
-      setIsLoadingUser(false);
-      return;
-    }
+    setOnSessionExpired(() => {
+      setUser(null);
+    });
+    return () => {
+      setOnSessionExpired(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
 
     api
-      .getMe()
-      .then((u) => setUser(u))
+      .getMe({ skipSessionExpiredRedirect: true })
+      .then((u) => {
+        if (active) setUser(u);
+      })
       .catch(() => {
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");
-        setUser(null);
+        if (active) setUser(null);
       })
-      .finally(() => setIsLoadingUser(false));
+      .finally(() => {
+        if (active) setIsLoadingUser(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const logout = async () => {
