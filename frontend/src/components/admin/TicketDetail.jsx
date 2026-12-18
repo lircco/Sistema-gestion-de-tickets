@@ -37,6 +37,7 @@ import ClosedChatNotice from "../shared/ClosedChatNotice";
 import TicketPrintSheet from "../shared/TicketPrintSheet";
 import usePolling from "../../hooks/use-polling";
 import { api } from "../../lib/api";
+import { etiquetaAutorMensaje } from "../../lib/utils";
 import { ESTADO_LABELS } from "../../lib/estados";
 import { StatusBadge, PriorityBadge } from "../shared/Badges";
 
@@ -376,7 +377,12 @@ export default function TicketDetail({ tickets, onBack, admin, onTicketUpdated }
             {(ticket.respuestas || []).map((r) => {
               const isAgent = r.autor_rol === "STAFF" || r.autor_rol === "SUPERVISOR";
               return (
-                <ChatBubble key={r.id} mine={isAgent} author={r.autor_nombre} date={r.creado_el}>
+                <ChatBubble
+                  key={r.id}
+                  mine={isAgent}
+                  author={etiquetaAutorMensaje(r)}
+                  date={r.creado_el}
+                >
                   {r.mensaje}
                 </ChatBubble>
               );
