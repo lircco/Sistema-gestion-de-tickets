@@ -39,14 +39,35 @@ function handleSessionExpired(redirect = true) {
   }
 }
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
+
+function getCsrfToken() {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  const match = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("csrftoken="));
+  return match ? decodeURIComponent(match.slice("csrftoken=".length)) : null;
+}
+
+function attachCsrfHeader(headers, method) {
+  if (SAFE_METHODS.has(String(method || "GET").toUpperCase())) return;
+  const csrf = getCsrfToken();
+  if (csrf) {
+    headers["X-CSRFToken"] = csrf;
+  }
+}
+
 // Cola/mutex de refresh: si múltiples requests devuelven 401 a la vez, se dispara
 // un único POST /api/token/refresh/ y todos esperan su resolución.
 async function refreshSession() {
   if (!refreshPromise) {
+    const headers = { "Content-Type": "application/json" };
+    attachCsrfHeader(headers, "POST");
     refreshPromise = fetch(`${BASE_URL}token/refresh/`, {
       method: "POST",
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({}),
     })
       .then((res) => {
@@ -76,6 +97,7 @@ const authFetch = async (
   } = {},
 ) => {
   const headers = {};
+  attachCsrfHeader(headers, method);
   const init = { method, headers, credentials: "include" };
 
   if (body instanceof FormData) {

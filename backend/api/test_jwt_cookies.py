@@ -1,10 +1,11 @@
 from django.conf import settings
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from api.checks import check_jwt_cookie_settings
 from api.models import Area, Usuario
 
 
@@ -139,3 +140,88 @@ class JwtCookiesAuthTests(APITestCase):
 
         # Sin cookies válidas, /api/me/ devuelve 401.
         self.assertEqual(self.client.get(self.me_url).status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+    def test_csrf_bloquea_mutaciones_por_cookie_sin_header_y_acepta_con_token(self):
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        login_res = csrf_client.post(
+            self.token_url,
+            {"username": "alumno_jwt", "password": "ClaveSegura123!"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.assertIn("csrftoken", login_res.cookies)
+        csrf_token = login_res.cookies["csrftoken"].value
+
+        # GET (método seguro) funciona sin X-CSRFToken
+        self.assertEqual(csrf_client.get(self.me_url).status_code, status.HTTP_200_OK)
+
+        # PATCH por cookie sin X-CSRFToken -> 403 Forbidden (protección CSRF activa)
+        res_sin_csrf = csrf_client.patch(self.me_url, {"dni": "30123456"}, format="json")
+        self.assertEqual(res_sin_csrf.status_code, status.HTTP_403_FORBIDDEN)
+
+        # PATCH por cookie con X-CSRFToken válido -> 200 OK
+        res_con_csrf = csrf_client.patch(
+            self.me_url,
+            {"dni": "30123456"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(res_con_csrf.status_code, status.HTTP_200_OK)
+
+        # Refresh por cookie sin X-CSRFToken -> 403; con X-CSRFToken -> 200
+        self.assertEqual(
+            csrf_client.post(self.refresh_url, {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        res_refresh = csrf_client.post(
+            self.refresh_url, {}, format="json", HTTP_X_CSRFTOKEN=csrf_token
+        )
+        self.assertEqual(res_refresh.status_code, status.HTTP_200_OK)
+
+        # Logout por cookie sin X-CSRFToken -> 403; con X-CSRFToken -> 200
+        nuevo_csrf = res_refresh.cookies.get("csrftoken")
+        token_final = nuevo_csrf.value if nuevo_csrf else csrf_token
+        self.assertEqual(
+            csrf_client.post(self.logout_url, {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            csrf_client.post(
+                self.logout_url, {}, format="json", HTTP_X_CSRFTOKEN=token_final
+            ).status_code,
+            status.HTTP_200_OK,
+        )
+
+    def test_csrf_no_bloquea_header_authorization_bearer(self):
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        token = str(RefreshToken.for_user(self.user).access_token)
+        res = csrf_client.patch(
+            self.me_url,
+            {"dni": "31999888"},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+
+class JwtSecurityChecksTests(SimpleTestCase):
+    @override_settings(JWT_AUTH_COOKIE_SAMESITE="InvalidValue")
+    def test_detecta_samesite_invalido(self):
+        ids = [m.id for m in check_jwt_cookie_settings(None)]
+        self.assertIn("api.E001", ids)
+
+    @override_settings(JWT_AUTH_COOKIE_SAMESITE="None", JWT_AUTH_COOKIE_SECURE=False)
+    def test_detecta_samesite_none_sin_secure(self):
+        ids = [m.id for m in check_jwt_cookie_settings(None)]
+        self.assertIn("api.E002", ids)
+
+    @override_settings(CORS_ALLOW_ALL_ORIGINS=True, CORS_ALLOW_CREDENTIALS=True)
+    def test_detecta_cors_wildcard_con_credenciales(self):
+        ids = [m.id for m in check_jwt_cookie_settings(None)]
+        self.assertIn("api.E003", ids)
+
+    @override_settings(DEBUG=False, _TESTING=False, JWT_AUTH_COOKIE_SECURE=False)
+    def test_advierte_secure_desactivado_en_produccion(self):
+        ids = [m.id for m in check_jwt_cookie_settings(None)]
+        self.assertIn("api.W001", ids)

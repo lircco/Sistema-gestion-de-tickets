@@ -1,11 +1,30 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
-from rest_framework.exceptions import AuthenticationFailed
+from django.middleware.csrf import CsrfViewMiddleware
+from rest_framework import exceptions
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 
 Usuario = get_user_model()
+
+
+class _CSRFCheck(CsrfViewMiddleware):
+    def _reject(self, request, reason):
+        return reason
+
+
+def enforce_csrf(request):
+    """
+    Aplica la verificación CSRF de Django sobre métodos inseguros (POST/PUT/PATCH/DELETE)
+    cuando la autenticación proviene de una cookie HttpOnly.
+    """
+    django_request = getattr(request, "_request", request)
+    check = _CSRFCheck(lambda req: None)
+    check.process_request(django_request)
+    reason = check.process_view(django_request, None, (), {})
+    if reason:
+        raise exceptions.PermissionDenied(f"CSRF Failed: {reason}")
 
 
 class CustomAuthBackend(ModelBackend):
@@ -35,7 +54,7 @@ class CustomAuthBackend(ModelBackend):
 class CookieJWTAuthentication(JWTAuthentication):
     """
     Autenticación JWT que soporta el header Authorization (Bearer) para
-    scripts/tests y cookies HttpOnly para el cliente web.
+    scripts/tests y cookies HttpOnly (con chequeo CSRF en mutaciones) para el cliente web.
     """
 
     def authenticate(self, request):
@@ -54,12 +73,17 @@ class CookieJWTAuthentication(JWTAuthentication):
 
         try:
             validated_token = self.get_validated_token(raw_token)
-            return self.get_user(validated_token), validated_token
-        except (InvalidToken, TokenError, AuthenticationFailed):
+            user = self.get_user(validated_token)
+        except (InvalidToken, TokenError, exceptions.AuthenticationFailed):
             # Si la cookie expiró o es inválida, devolvemos None para no romper
             # endpoints AllowAny (/api/areas/, /api/token/refresh/, /api/logout/).
             # Los endpoints con IsAuthenticated seguirán devolviendo 401.
             return None
+
+        # Defensa en profundidad contra CSRF: toda mutación autenticada vía cookie
+        # debe presentar el token CSRF válido en el header X-CSRFToken.
+        enforce_csrf(request)
+        return user, validated_token
 
 
 def set_jwt_cookies(response, access_token, refresh_token=None):

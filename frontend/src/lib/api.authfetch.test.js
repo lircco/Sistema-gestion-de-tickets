@@ -14,10 +14,22 @@ describe("pedidos autenticados y refresh automático en api.js", () => {
   beforeEach(() => {
     mockFetch.mockReset();
     localStorage.clear();
+    document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
     onExpired = vi.fn();
     onRedirect = vi.fn();
     setOnSessionExpired(onExpired);
     setRedirectHandler(onRedirect);
+  });
+
+  it("envía X-CSRFToken en mutaciones cuando existe la cookie csrftoken y lo omite en GET", async () => {
+    document.cookie = "csrftoken=csrf-secret-123; path=/";
+    mockFetch.mockResolvedValueOnce(ok([])).mockResolvedValueOnce(ok({ id: 3 }));
+
+    await api.getCategorias();
+    await api.updateTicket(3, { estado: "CERRADO" });
+
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty("X-CSRFToken");
+    expect(mockFetch.mock.calls[1][1].headers["X-CSRFToken"]).toBe("csrf-secret-123");
   });
 
   it("envía credentials include y no expone header Authorization desde localStorage", async () => {
