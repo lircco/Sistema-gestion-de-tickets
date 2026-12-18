@@ -268,7 +268,7 @@ class MigracionAdjuntosLegadosTests(APITestCase):
         )
         self.assertEqual(AdjuntoTicket.objects.filter(ticket=ticket).count(), 0)
 
-        mig_module = importlib.import_module("api.migrations.0007_migrar_adjuntos_existentes")
+        mig_module = importlib.import_module("api.migrations.0008_migrar_adjuntos_existentes")
         mig_module.migrar_adjuntos_a_modelo(apps, None)
 
         adjuntos = list(AdjuntoTicket.objects.filter(ticket=ticket))

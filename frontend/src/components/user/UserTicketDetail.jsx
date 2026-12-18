@@ -23,6 +23,7 @@ const CLOSED_POLL_MS = 15000;
 
 import { api } from "../../lib/api";
 import { getTicketAdjuntos, formatFileSize } from "../../lib/adjuntos";
+import { etiquetaAutorMensaje } from "../../lib/utils";
 import { estadoLabel } from "../../lib/estados";
 import { StatusBadge, PriorityBadge } from "../shared/Badges";
 export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdated }) {
@@ -182,7 +183,12 @@ export default function UserTicketDetail({ tickets, user, onBack, onTicketUpdate
             {(ticket.respuestas || []).map((r) => {
               const isMine = r.autor_rol === "ESTUDIANTE";
               return (
-                <ChatBubble key={r.id} mine={isMine} author={r.autor_nombre} date={r.creado_el}>
+                <ChatBubble
+                  key={r.id}
+                  mine={isMine}
+                  author={etiquetaAutorMensaje(r)}
+                  date={r.creado_el}
+                >
                   {r.mensaje}
                 </ChatBubble>
               );

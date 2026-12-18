@@ -141,3 +141,19 @@ export function computeStatusAndPriorityBreakdown(tickets) {
   }
   return { status, priority };
 }
+
+// Etiqueta del autor de un mensaje del chat. Para el personal agrega el área
+// desde la que respondió ("Ana Martínez - Staff de Soporte"), que es la que
+// guarda el backend al momento de responder, no el área actual del ticket:
+// así se nota en el historial cuando un ticket fue derivado.
+export function etiquetaAutorMensaje(respuesta) {
+  const nombre = respuesta.autor_nombre;
+  let rol = null;
+  if (respuesta.autor_rol === "STAFF") {
+    rol = respuesta.autor_area ? `Staff de ${respuesta.autor_area}` : "Staff";
+  } else if (respuesta.autor_rol === "SUPERVISOR") {
+    rol = respuesta.autor_area ? `Supervisor de ${respuesta.autor_area}` : "Supervisor";
+  }
+  if (!rol) return nombre || "";
+  return nombre ? `${nombre} - ${rol}` : rol;
+}

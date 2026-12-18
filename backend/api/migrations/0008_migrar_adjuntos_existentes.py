@@ -48,8 +48,6 @@ def migrar_adjuntos_a_modelo(apps, schema_editor):
 
 
 def revertir_migracion_adjuntos(apps, schema_editor):
-    # Conservamos Ticket.archivo_adjunto intacto durante la transición, por lo que
-    # revertir simplemente elimina las filas migradas sin pérdida de datos.
     AdjuntoTicket = apps.get_model("api", "AdjuntoTicket")
     AdjuntoTicket.objects.all().delete()
 
@@ -57,7 +55,7 @@ def revertir_migracion_adjuntos(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("api", "0006_adjuntoticket"),
+        ("api", "0007_adjuntoticket"),
     ]
 
     operations = [
