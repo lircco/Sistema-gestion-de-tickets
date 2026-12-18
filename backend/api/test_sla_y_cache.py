@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from api.checks import check_sla_and_cache_settings
 from api.models import Area, Categoria, Ticket, Usuario
 from api.test_throttling import LIMITE_BAJO
 
@@ -208,3 +209,30 @@ class ThrottleCacheOverrideTests(APITestCase):
             self.client.post(url, {"email": "test@unraf.edu.ar"}).status_code,
             status.HTTP_429_TOO_MANY_REQUESTS,
         )
+
+
+class SlaYCacheChecksTests(SimpleTestCase):
+    @override_settings(SLA_HORAS_POR_PRIORIDAD={"ALTA": 0, "MEDIA": 72, "BAJA": 120})
+    def test_detecta_sla_no_positivo(self):
+        ids = [m.id for m in check_sla_and_cache_settings(None)]
+        self.assertIn("api.E020", ids)
+
+    @override_settings(REDIS_URL="http://redis:6379/1")
+    def test_detecta_redis_url_invalida(self):
+        ids = [m.id for m in check_sla_and_cache_settings(None)]
+        self.assertIn("api.E021", ids)
+
+    @override_settings(
+        DEBUG=False,
+        _TESTING=False,
+        REDIS_URL="",
+        CACHES={
+            "default": {
+                "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                "LOCATION": "test-warn",
+            }
+        },
+    )
+    def test_advierte_locmem_en_produccion(self):
+        ids = [m.id for m in check_sla_and_cache_settings(None)]
+        self.assertIn("api.W020", ids)
