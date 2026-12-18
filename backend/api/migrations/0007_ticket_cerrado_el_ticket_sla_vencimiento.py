@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('api', '0005_articulo'),
+        ('api', '0006_respuesta_area_autor'),
     ]
 
     operations = [
