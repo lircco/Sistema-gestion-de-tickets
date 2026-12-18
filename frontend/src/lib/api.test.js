@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { api } from "./api";
+import { api, setOnSessionExpired, setRedirectHandler } from "./api";
 
 const mockFetch = vi.fn();
 global.fetch = mockFetch;
@@ -8,34 +8,54 @@ describe("api.js", () => {
   beforeEach(() => {
     mockFetch.mockClear();
     localStorage.clear();
+    setOnSessionExpired(null);
+    setRedirectHandler(vi.fn());
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("login should fetch token, save it to localStorage, and fetch profile", async () => {
-    // Mock the first fetch (token)
+  it("login authenticates with credentials include without saving tokens in localStorage and fetches profile", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ access: "fake-access", refresh: "fake-refresh" }),
     });
-    // Mock the second fetch (profile)
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ id: 1, username: "testuser" }),
     });
 
     const result = await api.login("testuser", "password123");
 
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(localStorage.getItem("access_token")).toBe("fake-access");
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("token/"),
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+      }),
+    );
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("me/"),
+      expect.objectContaining({
+        method: "GET",
+        credentials: "include",
+      }),
+    );
+    expect(localStorage.getItem("access_token")).toBeNull();
+    expect(localStorage.getItem("refresh_token")).toBeNull();
     expect(result).toEqual({ id: 1, username: "testuser" });
   });
 
   it("login should throw error on invalid credentials", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
+      status: 401,
     });
 
     await expect(api.login("wrong", "wrong")).rejects.toThrow(
@@ -43,10 +63,10 @@ describe("api.js", () => {
     );
   });
 
-  it("getAreas should fetch areas with authorization header", async () => {
-    localStorage.setItem("access_token", "my-token");
+  it("getAreas should fetch areas with credentials include", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => [{ id: 1, name: "Sistemas" }],
     });
 
@@ -55,43 +75,42 @@ describe("api.js", () => {
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("areas/"),
       expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: "Bearer my-token",
-        }),
+        credentials: "include",
       }),
     );
     expect(result).toEqual([{ id: 1, name: "Sistemas" }]);
   });
 
-  it("createTicket should send FormData without Content-Type header", async () => {
+  it("createTicket should send FormData with credentials include and without Content-Type header", async () => {
     const formData = new FormData();
     formData.append("titulo", "Mi ticket");
 
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 201,
       json: async () => ({ id: 1, titulo: "Mi ticket" }),
     });
 
     await api.createTicket(formData);
 
-    // Verify it was called with formData
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("tickets/"),
       expect.objectContaining({
+        credentials: "include",
         body: formData,
       }),
     );
 
-    // Ensure Content-Type is NOT manually set in headers for FormData
     const headersArg = mockFetch.mock.calls[0][1].headers;
     expect(headersArg).not.toHaveProperty("Content-Type");
   });
 
-  it("logout should clear localStorage even if server call fails", async () => {
+  it("logout should clear legacy localStorage even if server call fails", async () => {
     localStorage.setItem("access_token", "token123");
     localStorage.setItem("refresh_token", "refresh123");
 
     mockFetch.mockRejectedValueOnce(new Error("Network error"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
 
     await api.logout();
 
@@ -99,10 +118,10 @@ describe("api.js", () => {
     expect(localStorage.getItem("refresh_token")).toBeNull();
   });
 
-  it("changePassword should send both passwords with authorization header", async () => {
-    localStorage.setItem("access_token", "my-token");
+  it("changePassword should send both passwords with credentials include", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ message: "Contraseña actualizada correctamente." }),
     });
 
@@ -112,7 +131,7 @@ describe("api.js", () => {
       expect.stringContaining("auth/cambiar-password/"),
       expect.objectContaining({
         method: "POST",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
         body: JSON.stringify({ password_actual: "vieja123", password_nueva: "nueva456" }),
       }),
     );
@@ -122,6 +141,7 @@ describe("api.js", () => {
   it("changePassword should throw the backend error message on failure", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
+      status: 400,
       json: async () => ({ error: "La contraseña actual es incorrecta." }),
     });
 
@@ -130,10 +150,10 @@ describe("api.js", () => {
     );
   });
 
-  it("updateTicket should PATCH the ticket with authorization header", async () => {
-    localStorage.setItem("access_token", "my-token");
+  it("updateTicket should PATCH the ticket with credentials include", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ id: 5, estado: "CERRADO" }),
     });
 
@@ -143,7 +163,7 @@ describe("api.js", () => {
       expect.stringContaining("tickets/5/"),
       expect.objectContaining({
         method: "PATCH",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
         body: JSON.stringify({ estado: "CERRADO" }),
       }),
     );
@@ -151,9 +171,9 @@ describe("api.js", () => {
   });
 
   it("enviarRespuesta should POST the message to the ticket responder endpoint", async () => {
-    localStorage.setItem("access_token", "my-token");
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 201,
       json: async () => ({ id: 1, mensaje: "Hola" }),
     });
 
@@ -163,7 +183,7 @@ describe("api.js", () => {
       expect.stringContaining("tickets/5/responder/"),
       expect.objectContaining({
         method: "POST",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
         body: JSON.stringify({ mensaje: "Hola" }),
       }),
     );
@@ -173,16 +193,17 @@ describe("api.js", () => {
   it("enviarRespuesta should throw the backend error message on failure", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
+      status: 400,
       json: async () => ({ error: "El mensaje no puede estar vacío." }),
     });
 
     await expect(api.enviarRespuesta(5, "")).rejects.toThrow("El mensaje no puede estar vacío.");
   });
 
-  it("getNotificaciones should fetch user notifications with authorization header", async () => {
-    localStorage.setItem("access_token", "my-token");
+  it("getNotificaciones should fetch user notifications with credentials include", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => [{ id: 1, mensaje: "Notif 1", leida: false }],
     });
 
@@ -191,16 +212,16 @@ describe("api.js", () => {
       expect.stringContaining("notificaciones/"),
       expect.objectContaining({
         method: "GET",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
       }),
     );
     expect(result).toEqual([{ id: 1, mensaje: "Notif 1", leida: false }]);
   });
 
   it("marcarNotificacionLeida should PATCH the notification with leida: true", async () => {
-    localStorage.setItem("access_token", "my-token");
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ id: 1, leida: true }),
     });
 
@@ -209,7 +230,7 @@ describe("api.js", () => {
       expect.stringContaining("notificaciones/1/"),
       expect.objectContaining({
         method: "PATCH",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
         body: JSON.stringify({ leida: true }),
       }),
     );
@@ -217,9 +238,9 @@ describe("api.js", () => {
   });
 
   it("marcarTodasNotificacionesLeidas should POST to marcar-todas-leidas endpoint", async () => {
-    localStorage.setItem("access_token", "my-token");
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ message: "Todas las notificaciones han sido marcadas como leídas." }),
     });
 
@@ -228,16 +249,16 @@ describe("api.js", () => {
       expect.stringContaining("notificaciones/marcar-todas-leidas/"),
       expect.objectContaining({
         method: "POST",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
       }),
     );
     expect(result).toEqual({ message: "Todas las notificaciones han sido marcadas como leídas." });
   });
 
-  it("getArticulos should fetch articulos with search parameter", async () => {
-    localStorage.setItem("access_token", "my-token");
+  it("getArticulos should fetch articulos with search parameter and credentials include", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => [{ id: 1, titulo: "Acceso SIU" }],
     });
 
@@ -246,23 +267,23 @@ describe("api.js", () => {
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("articulos/?search=SIU"),
       expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
       }),
     );
     expect(result).toEqual([{ id: 1, titulo: "Acceso SIU" }]);
   });
 
   it("getArticulos should throw error when request fails", async () => {
-    mockFetch.mockResolvedValueOnce({ ok: false });
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 500 });
     await expect(api.getArticulos()).rejects.toThrow(
       "No se pudieron cargar los artículos de la base de conocimiento",
     );
   });
 
   it("getArticulo should fetch single article detail", async () => {
-    localStorage.setItem("access_token", "my-token");
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ id: 1, titulo: "Acceso SIU", visitas: 1241 }),
     });
 
@@ -272,16 +293,16 @@ describe("api.js", () => {
       expect.stringContaining("articulos/1/"),
       expect.objectContaining({
         method: "GET",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
       }),
     );
     expect(result).toEqual({ id: 1, titulo: "Acceso SIU", visitas: 1241 });
   });
 
   it("marcarLecturaArticulo should POST to /leer/ endpoint", async () => {
-    localStorage.setItem("access_token", "my-token");
     mockFetch.mockResolvedValueOnce({
       ok: true,
+      status: 200,
       json: async () => ({ id: 2, visitas: 981 }),
     });
 
@@ -291,7 +312,7 @@ describe("api.js", () => {
       expect.stringContaining("articulos/2/leer/"),
       expect.objectContaining({
         method: "POST",
-        headers: expect.objectContaining({ Authorization: "Bearer my-token" }),
+        credentials: "include",
       }),
     );
     expect(result).toEqual({ id: 2, visitas: 981 });
