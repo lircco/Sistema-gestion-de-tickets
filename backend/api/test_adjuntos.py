@@ -302,6 +302,11 @@ class PrivateMediaChecksTests(SimpleTestCase):
         ids = [m.id for m in check_private_media_isolation(None)]
         self.assertIn("api.E010", ids)
 
+    @override_settings(MEDIA_ROOT="/tmp/app/media", PRIVATE_MEDIA_ROOT="/tmp/app", BASE_DIR="/tmp/app")
+    def test_detecta_private_media_en_base_dir_o_padre_de_media(self):
+        ids = [m.id for m in check_private_media_isolation(None)]
+        self.assertIn("api.E011", ids)
+
     @override_settings(MEDIA_ROOT="/tmp/app_media", PRIVATE_MEDIA_ROOT="/tmp/app_private_media")
     def test_acepta_directorios_separados(self):
         self.assertEqual(check_private_media_isolation(None), [])

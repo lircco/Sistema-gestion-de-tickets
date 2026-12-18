@@ -152,17 +152,25 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-CORS_ALLOWED_ORIGINS = os.environ.get(
-    "CORS_ALLOWED_ORIGINS",
-    "http://localhost:5173,https://app2.academia.ar",
-).split(",")
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in (
+        os.environ.get("CORS_ALLOWED_ORIGINS")
+        or "http://localhost:5173,https://app2.academia.ar"
+    ).split(",")
+    if o.strip()
+]
 # Necesario para que el navegador envíe y reciba cookies HttpOnly (JWT) entre orígenes permitidos.
 CORS_ALLOW_CREDENTIALS = True
 
-CSRF_TRUSTED_ORIGINS = os.environ.get(
-    "CSRF_TRUSTED_ORIGINS",
-    "http://localhost:5173,https://app2.academia.ar,https://api.app2.academia.ar",
-).split(",")
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in (
+        os.environ.get("CSRF_TRUSTED_ORIGINS")
+        or "http://localhost:5173,https://app2.academia.ar,https://api.app2.academia.ar"
+    ).split(",")
+    if o.strip()
+]
 
 # Sitio servido por HTTPS detrás de un proxy que termina el TLS (nginx, balanceador).
 # Apagado por defecto: con las cookies Secure, el panel /admin/ no funciona por HTTP.
@@ -195,9 +203,11 @@ DEFAULT_FROM_EMAIL = f"Sistema de Tickets Universidad <{EMAIL_HOST_USER}>"
 # 2. Configuración de Archivos (públicos para perfiles; privados para adjuntos de tickets)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
-PRIVATE_MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_media")))
+PRIVATE_MEDIA_ROOT = Path(
+    (os.environ.get("PRIVATE_MEDIA_ROOT") or "").strip() or (BASE_DIR / "private_media")
+)
 # Prefijo interno opcional para delegar descargas al reverse proxy (ej. /internal-private-media/)
-PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX = os.environ.get("PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX", "")
+PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX = (os.environ.get("PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX") or "").strip()
 
 # 3. Modelo de Usuario Personalizado
 AUTH_USER_MODEL = "api.Usuario"
@@ -219,8 +229,8 @@ AUTH_THROTTLE_RATE = "10000/minute" if _TESTING else os.environ.get("AUTH_THROTT
 
 # Caché para throttling compartido entre workers (Gunicorn): usa Redis cuando REDIS_URL está
 # definido fuera de tests, y mantiene LocMemCache por defecto para desarrollo simple y tests.
-REDIS_URL = os.environ.get("REDIS_URL", "").strip()
-CACHE_KEY_PREFIX = os.environ.get("CACHE_KEY_PREFIX", "unraftickets")
+REDIS_URL = (os.environ.get("REDIS_URL") or "").strip()
+CACHE_KEY_PREFIX = (os.environ.get("CACHE_KEY_PREFIX") or "").strip() or "unraftickets"
 if REDIS_URL and not _TESTING:
     CACHES = {
         "default": {
@@ -239,9 +249,9 @@ else:
 
 # Reglas de SLA en horas por prioridad (configurables por entorno; overrides opcionales por categoría).
 SLA_HORAS_POR_PRIORIDAD = {
-    "ALTA": int(os.environ.get("SLA_HOURS_ALTA", "24")),
-    "MEDIA": int(os.environ.get("SLA_HOURS_MEDIA", "72")),
-    "BAJA": int(os.environ.get("SLA_HOURS_BAJA", "120")),
+    "ALTA": int((os.environ.get("SLA_HOURS_ALTA") or "").strip() or "24"),
+    "MEDIA": int((os.environ.get("SLA_HOURS_MEDIA") or "").strip() or "72"),
+    "BAJA": int((os.environ.get("SLA_HOURS_BAJA") or "").strip() or "120"),
 }
 # Diccionario opcional: nombre de categoría en minúsculas -> horas de SLA (tiene prioridad si aplica).
 SLA_HORAS_POR_CATEGORIA = {}
@@ -261,8 +271,8 @@ REST_FRAMEWORK = {
 # Configuración de JWT con vida corta de access token, rotación y blacklist de refresh tokens.
 from datetime import timedelta
 
-JWT_ACCESS_TOKEN_MINUTES = int(os.environ.get("JWT_ACCESS_TOKEN_MINUTES", "15"))
-JWT_REFRESH_TOKEN_DAYS = int(os.environ.get("JWT_REFRESH_TOKEN_DAYS", "7"))
+JWT_ACCESS_TOKEN_MINUTES = int((os.environ.get("JWT_ACCESS_TOKEN_MINUTES") or "").strip() or "15")
+JWT_REFRESH_TOKEN_DAYS = int((os.environ.get("JWT_REFRESH_TOKEN_DAYS") or "").strip() or "7")
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=JWT_ACCESS_TOKEN_MINUTES),
@@ -273,12 +283,12 @@ SIMPLE_JWT = {
 }
 
 # Cookies HttpOnly para entrega/renovación segura de JWT (configurable por entorno).
-JWT_AUTH_COOKIE = os.environ.get("JWT_AUTH_COOKIE", "access_token")
-JWT_AUTH_REFRESH_COOKIE = os.environ.get("JWT_AUTH_REFRESH_COOKIE", "refresh_token")
-JWT_AUTH_COOKIE_PATH = os.environ.get("JWT_AUTH_COOKIE_PATH", "/")
-JWT_AUTH_REFRESH_COOKIE_PATH = os.environ.get("JWT_AUTH_REFRESH_COOKIE_PATH", "/api/")
-JWT_AUTH_COOKIE_SAMESITE = os.environ.get("JWT_AUTH_COOKIE_SAMESITE", "Lax")
-JWT_AUTH_COOKIE_DOMAIN = os.environ.get("JWT_AUTH_COOKIE_DOMAIN") or None
+JWT_AUTH_COOKIE = (os.environ.get("JWT_AUTH_COOKIE") or "").strip() or "access_token"
+JWT_AUTH_REFRESH_COOKIE = (os.environ.get("JWT_AUTH_REFRESH_COOKIE") or "").strip() or "refresh_token"
+JWT_AUTH_COOKIE_PATH = (os.environ.get("JWT_AUTH_COOKIE_PATH") or "").strip() or "/"
+JWT_AUTH_REFRESH_COOKIE_PATH = (os.environ.get("JWT_AUTH_REFRESH_COOKIE_PATH") or "").strip() or "/api/"
+JWT_AUTH_COOKIE_SAMESITE = (os.environ.get("JWT_AUTH_COOKIE_SAMESITE") or "").strip() or "Lax"
+JWT_AUTH_COOKIE_DOMAIN = (os.environ.get("JWT_AUTH_COOKIE_DOMAIN") or "").strip() or None
 _jwt_cookie_secure_env = os.environ.get("JWT_COOKIE_SECURE")
 if _jwt_cookie_secure_env is not None and _jwt_cookie_secure_env != "":
     JWT_AUTH_COOKIE_SECURE = _jwt_cookie_secure_env.lower() == "true"

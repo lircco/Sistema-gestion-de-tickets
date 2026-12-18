@@ -54,10 +54,11 @@ def check_jwt_cookie_settings(app_configs, **kwargs):
 
 @register(Tags.security)
 def check_private_media_isolation(app_configs, **kwargs):
-    """Verifica que el almacenamiento privado de adjuntos no esté dentro de MEDIA_ROOT."""
+    """Verifica que el almacenamiento privado de adjuntos no esté dentro de MEDIA_ROOT ni en BASE_DIR."""
     errors = []
     media_root = Path(settings.MEDIA_ROOT).resolve()
     private_root = Path(settings.PRIVATE_MEDIA_ROOT).resolve()
+    base_dir = Path(settings.BASE_DIR).resolve()
 
     if private_root == media_root or media_root in private_root.parents:
         errors.append(
@@ -68,6 +69,15 @@ def check_private_media_isolation(app_configs, **kwargs):
                     "para evitar que /media/ exponga adjuntos privados."
                 ),
                 id="api.E010",
+            )
+        )
+
+    if private_root == base_dir or private_root in media_root.parents:
+        errors.append(
+            Error(
+                "PRIVATE_MEDIA_ROOT no puede apuntar a BASE_DIR ni a un directorio padre de MEDIA_ROOT.",
+                hint="Usá un subdirectorio dedicado como BASE_DIR / 'private_media'.",
+                id="api.E011",
             )
         )
 

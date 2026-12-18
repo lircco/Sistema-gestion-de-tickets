@@ -37,19 +37,52 @@ jobs:
             set -euo pipefail
             PROJECT_DIR="$1"
             cd "$PROJECT_DIR"
+
+            # 1. Cuidados previos: espacio en disco y directorio privado para adjuntos
+            mkdir -p backend/private_media
+            echo "=== Espacio en disco ==="
+            df -h "$PROJECT_DIR"
+            if [ -d backend/media ]; then
+              echo "=== Tamaño actual de backend/media ==="
+              du -sh backend/media
+            fi
+
+            # 2. Backup preventivo de PostgreSQL antes de aplicar migraciones (conserva los últimos 5)
+            if docker ps --format '{{.Names}}' | grep -qx 'app2-db'; then
+              mkdir -p "$HOME/unraftickets-backups"
+              BACKUP_FILE="$HOME/unraftickets-backups/db-$(date +%Y%m%d-%H%M%S).sql.gz"
+              echo "=== Creando backup preventivo en $BACKUP_FILE ==="
+              docker exec app2-db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "$BACKUP_FILE"
+              ls -1t "$HOME/unraftickets-backups"/db-*.sql.gz | tail -n +6 | xargs -r rm -f
+            fi
+
+            # 3. Verificación no sensible de variables clave en .env (sin exponer secretos)
+            if [ -f .env ]; then
+              grep -q '^DJANGO_HTTPS=True' .env || echo "AVISO: DJANGO_HTTPS no está en True en .env (cookies Secure)."
+              grep -q '^CSRF_TRUSTED_ORIGINS=' .env || echo "AVISO: CSRF_TRUSTED_ORIGINS no está definido explícitamente en .env."
+            fi
+
             git fetch origin main
             git checkout main
             git pull --ff-only origin main
+
             if [ ! -f docker-compose.override.yml ]; then
               docker network create nginx-proxy 2>/dev/null || true
               docker compose -f proxy/docker-compose.yml up -d
+              docker exec caddy-proxy caddy reload --config /etc/caddy/Caddyfile 2>/dev/null || true
             fi
+
             docker compose up -d --build --remove-orphans
             docker compose ps
           EOF
 
       - name: Healthcheck Producción
         run: |
-          sleep 5
-          curl -fsS -o /dev/null https://ingenieriacomputacion.com.ar/login
-          curl -fsS -o /dev/null https://api.ingenieriacomputacion.com.ar/api/areas/
+          # Reintentos para dar margen al arranque de Redis y ejecución de migraciones (0007-0009 + token_blacklist)
+          curl -fsS --retry 15 --retry-delay 4 --retry-all-errors -o /dev/null https://ingenieriacomputacion.com.ar/login
+          curl -fsS --retry 15 --retry-delay 4 --retry-all-errors -o /dev/null https://api.ingenieriacomputacion.com.ar/api/areas/
+
+          # Verificación de seguridad: /media/tickets/ nunca debe exponerse públicamente (esperado 404)
+          STATUS_PRIVADO=$(curl -s -o /dev/null -w "%{http_code}" https://api.ingenieriacomputacion.com.ar/media/tickets/adjuntos/__probe__)
+          echo "GET /media/tickets/adjuntos/__probe__ -> HTTP $STATUS_PRIVADO"
+          test "$STATUS_PRIVADO" = "404"
