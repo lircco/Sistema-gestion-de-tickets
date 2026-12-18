@@ -10,6 +10,7 @@ import {
   computeAreaBreakdown,
   computeCategoriaBreakdown,
   computeStatusAndPriorityBreakdown,
+  etiquetaAutorMensaje,
 } from "./utils";
 
 describe("cn utility", () => {
@@ -231,5 +232,45 @@ describe("computeStatusAndPriorityBreakdown", () => {
       status: { ABIERTO: 1, EN_PROGRESO: 1, CERRADO: 1 },
       priority: { ALTA: 2, MEDIA: 0, BAJA: 1 },
     });
+  });
+});
+
+describe("etiquetaAutorMensaje", () => {
+  it("muestra nombre completo y área desde la que respondió el staff", () => {
+    expect(
+      etiquetaAutorMensaje({
+        autor_nombre: "Ana Martínez",
+        autor_rol: "STAFF",
+        autor_area: "Soporte",
+      }),
+    ).toBe("Ana Martínez - Staff de Soporte");
+  });
+
+  it("indica el área del supervisor o solo el rol si no tiene área", () => {
+    expect(
+      etiquetaAutorMensaje({
+        autor_nombre: "Laura Gómez",
+        autor_rol: "SUPERVISOR",
+        autor_area: "Alumnado",
+      }),
+    ).toBe("Laura Gómez - Supervisor de Alumnado");
+    expect(
+      etiquetaAutorMensaje({
+        autor_nombre: "Laura Gómez",
+        autor_rol: "SUPERVISOR",
+        autor_area: null,
+      }),
+    ).toBe("Laura Gómez - Supervisor");
+    expect(etiquetaAutorMensaje({ autor_rol: "STAFF" })).toBe("Staff");
+  });
+
+  it("deja solo el nombre para los mensajes del estudiante", () => {
+    expect(
+      etiquetaAutorMensaje({
+        autor_nombre: "Juan Pérez",
+        autor_rol: "ESTUDIANTE",
+        autor_area: null,
+      }),
+    ).toBe("Juan Pérez");
   });
 });
