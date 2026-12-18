@@ -1,10 +1,11 @@
 import hmac
+import os
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
-from .models import Ticket, Usuario, Area, Categoria, Respuesta, Notificacion, Articulo
+from .models import Ticket, AdjuntoTicket, Usuario, Area, Categoria, Respuesta, Notificacion, Articulo
 
 class AreaSerializer(serializers.ModelSerializer):
     class Meta:
@@ -115,6 +116,13 @@ class RespuestaSerializer(serializers.ModelSerializer):
         return obj.autor.foto_perfil.url
 
 
+class AdjuntoTicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AdjuntoTicket
+        fields = ['id', 'nombre_original', 'tamano', 'creado_el']
+        read_only_fields = ['id', 'nombre_original', 'tamano', 'creado_el']
+
+
 class TicketSerializer(serializers.ModelSerializer):
     # Agregamos campos de solo lectura para mostrar nombres en vez de IDs en el frontend
     creado_por_nombre = serializers.CharField(source='creado_por.username', read_only=True)
@@ -127,30 +135,127 @@ class TicketSerializer(serializers.ModelSerializer):
     area_nombre = serializers.CharField(source='area_responsable.nombre', read_only=True)
     categoria_nombre = serializers.CharField(source='categoria.nombre', read_only=True)
     respuestas = RespuestaSerializer(many=True, read_only=True)
+    adjuntos = AdjuntoTicketSerializer(many=True, read_only=True)
 
     class Meta:
         model = Ticket
         fields = '__all__'
-        read_only_fields = ['creado_por', 'creado_el', 'actualizado_el']
+        read_only_fields = ['creado_por', 'creado_el', 'actualizado_el', 'cerrado_el', 'sla_vencimiento']
 
     def get_creado_por_foto_perfil(self, obj):
         if not obj.creado_por or not obj.creado_por.foto_perfil:
             return None
         return obj.creado_por.foto_perfil.url
 
-    # Mismas reglas que el frontend (imágenes o PDF, hasta 5 MB), aplicadas en el servidor.
-    # SVG queda afuera a propósito: puede contener scripts.
+    # Mismas reglas que el frontend (imágenes o PDF, hasta 5 MB, máx. 5 archivos).
+    # SVG queda explícitamente bloqueado por extensión, MIME y contenido (anti-XSS).
     EXTENSIONES_ADJUNTO = {'.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp'}
     MAX_ADJUNTO_BYTES = 5 * 1024 * 1024
+    MAX_ADJUNTOS_POR_TICKET = 5
+    FIRMAS_PELIGROSAS = (b'<svg', b'<?xml', b'<!doctype html', b'<html', b'<script')
+
+    @classmethod
+    def _sanitizar_nombre_archivo(cls, nombre_crudo):
+        base = os.path.basename(str(nombre_crudo or 'adjunto').replace('\\', '/'))
+        limpio = ''.join(ch for ch in base if ch >= ' ' and ch not in {'"', '\r', '\n', '\x00'})
+        return (limpio or 'adjunto')[:255]
+
+    @classmethod
+    def _validar_firma_binaria(cls, ext, cabecera):
+        if ext == '.pdf':
+            return cabecera.startswith(b'%PDF-')
+        if ext == '.png':
+            return cabecera.startswith(b'\x89PNG\r\n\x1a\n')
+        if ext in ('.jpg', '.jpeg'):
+            return cabecera.startswith(b'\xff\xd8\xff')
+        if ext == '.gif':
+            return cabecera.startswith((b'GIF87a', b'GIF89a'))
+        if ext == '.webp':
+            return len(cabecera) >= 12 and cabecera[:4] == b'RIFF' and cabecera[8:12] == b'WEBP'
+        return False
+
+    @classmethod
+    def _validar_archivo_adjunto(cls, archivo):
+        nombre = (getattr(archivo, 'name', '') or '').lower()
+        content_type = (getattr(archivo, 'content_type', '') or '').lower()
+        if nombre.endswith('.svg') or 'svg' in content_type:
+            raise serializers.ValidationError('Los archivos SVG están bloqueados por seguridad.')
+        _, ext = os.path.splitext(nombre)
+        if ext not in cls.EXTENSIONES_ADJUNTO:
+            raise serializers.ValidationError('Solo se permiten imágenes (PNG, JPG, GIF, WEBP) o PDF.')
+        if archivo.size > cls.MAX_ADJUNTO_BYTES:
+            raise serializers.ValidationError('El archivo supera el límite de 5 MB.')
+
+        # Validación de contenido (magic bytes + bloqueo de SVG/HTML disfrazados).
+        pos = archivo.tell() if hasattr(archivo, 'tell') else 0
+        try:
+            cabecera = archivo.read(1024)
+        finally:
+            if hasattr(archivo, 'seek'):
+                archivo.seek(pos)
+
+        if not cabecera:
+            raise serializers.ValidationError('El archivo adjunto está vacío.')
+        cabecera_lower = cabecera.lstrip().lower()
+        if any(firma in cabecera_lower for firma in cls.FIRMAS_PELIGROSAS):
+            raise serializers.ValidationError('El contenido del archivo está bloqueado por seguridad.')
+        if not cls._validar_firma_binaria(ext, cabecera):
+            raise serializers.ValidationError(
+                'El contenido del archivo no coincide con una imagen permitida ni un PDF válido.'
+            )
+        return archivo
 
     def validate_archivo_adjunto(self, archivo):
         if not archivo:
             return archivo
-        if not archivo.name.lower().endswith(tuple(self.EXTENSIONES_ADJUNTO)):
-            raise serializers.ValidationError('Solo se permiten imágenes (PNG, JPG, GIF, WEBP) o PDF.')
-        if archivo.size > self.MAX_ADJUNTO_BYTES:
-            raise serializers.ValidationError('El archivo supera el límite de 5 MB.')
-        return archivo
+        return self._validar_archivo_adjunto(archivo)
+
+    def _obtener_archivos_subidos(self):
+        request = self.context.get('request')
+        if not request or not hasattr(request, 'FILES'):
+            return [], 'adjuntos'
+        lista_adjuntos = request.FILES.getlist('adjuntos')
+        lista_legacy = request.FILES.getlist('archivo_adjunto')
+        archivos = list(lista_adjuntos) + list(lista_legacy)
+        campo_error = 'adjuntos' if lista_adjuntos else 'archivo_adjunto'
+        return archivos, campo_error
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        archivos, campo_error = self._obtener_archivos_subidos()
+        if not archivos:
+            return attrs
+
+        if len(archivos) > self.MAX_ADJUNTOS_POR_TICKET:
+            raise serializers.ValidationError(
+                {campo_error: f'Se permiten como máximo {self.MAX_ADJUNTOS_POR_TICKET} archivos por ticket.'}
+            )
+
+        for archivo in archivos:
+            try:
+                self._validar_archivo_adjunto(archivo)
+            except serializers.ValidationError as exc:
+                raise serializers.ValidationError({campo_error: exc.detail}) from exc
+
+        return attrs
+
+    def create(self, validated_data):
+        # Los nuevos adjuntos se almacenan exclusivamente en AdjuntoTicket (storage privado),
+        # sin duplicarlos en el directorio público MEDIA_ROOT.
+        archivo_directo = validated_data.pop('archivo_adjunto', None)
+        archivos, _ = self._obtener_archivos_subidos()
+        if not archivos and archivo_directo:
+            archivos = [archivo_directo]
+
+        ticket = super().create(validated_data)
+        for archivo in archivos:
+            AdjuntoTicket.objects.create(
+                ticket=ticket,
+                archivo=archivo,
+                nombre_original=self._sanitizar_nombre_archivo(archivo.name),
+                tamano=getattr(archivo, 'size', 0) or 0,
+            )
+        return ticket
     
     # Agregamos este método para modificar los campos al vuelo
     def get_fields(self):

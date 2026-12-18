@@ -21,6 +21,7 @@ import { SearchOutlined, KeyboardArrowDownOutlined, AttachFileOutlined } from "@
 import { subDays } from "date-fns";
 import { filterTickets } from "../../lib/utils";
 import { api } from "../../lib/api";
+import { getTicketAdjuntos } from "../../lib/adjuntos";
 import { ESTADO_LABELS } from "../../lib/estados";
 import { StatusBadge, PriorityBadge } from "../shared/Badges";
 import TicketMobileCard from "../shared/TicketMobileCard";
@@ -221,29 +222,34 @@ export default function TicketsTable({ tickets, onOpenTicket, admin }) {
                     <TableCell sx={{ fontWeight: 700 }}>#{r.id}</TableCell>
                     <TableCell>
                       <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{r.titulo}</Typography>
-                      {r.archivo_adjunto &&
-                        r.archivo_adjunto !== "null" &&
-                        r.archivo_adjunto !== "" && (
+                      {(() => {
+                        const adjuntos = getTicketAdjuntos(r);
+                        if (adjuntos.length === 0) return null;
+                        return (
                           <Stack
                             direction="row"
                             spacing={0.5}
                             sx={{ mt: 0.8, flexWrap: "wrap", gap: 0.5 }}
                           >
-                            <Chip
-                              size="small"
-                              clickable
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                api
-                                  .abrirAdjunto(r.id)
-                                  .catch(() => alert("No se pudo abrir el adjunto."));
-                              }}
-                              icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
-                              label="Ver adjunto"
-                              sx={{ fontSize: 11, maxWidth: 200 }}
-                            />
+                            {adjuntos.map((adj, idx) => (
+                              <Chip
+                                key={adj.id ?? `legacy-${idx}`}
+                                size="small"
+                                clickable
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  api
+                                    .abrirAdjunto(r.id, adj.id)
+                                    .catch(() => alert("No se pudo abrir el adjunto."));
+                                }}
+                                icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
+                                label={adj.nombre_original || "Ver adjunto"}
+                                sx={{ fontSize: 11, maxWidth: 200 }}
+                              />
+                            ))}
                           </Stack>
-                        )}
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       {r.categoria_nombre}

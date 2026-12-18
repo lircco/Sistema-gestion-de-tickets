@@ -1,5 +1,11 @@
+from datetime import timedelta
+
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.utils import timezone
+
+from .storage import private_media_storage
 
 class Area(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
@@ -76,9 +82,107 @@ class Ticket(models.Model):
     
     creado_el = models.DateTimeField(auto_now_add=True)
     actualizado_el = models.DateTimeField(auto_now=True)
+    cerrado_el = models.DateTimeField(null=True, blank=True)
+    sla_vencimiento = models.DateTimeField(null=True, blank=True)
+
+    SLA_DEFAULT_HORAS = {
+        Prioridades.ALTA: 24,
+        Prioridades.MEDIA: 72,
+        Prioridades.BAJA: 120,
+    }
+
+    def calcular_sla_vencimiento(self, base_dt=None):
+        """
+        Calcula la fecha límite de SLA a partir de creado_el (o base_dt/now)
+        según overrides por categoría y horas configuradas por prioridad.
+        """
+        horas_por_prioridad = getattr(settings, 'SLA_HORAS_POR_PRIORIDAD', self.SLA_DEFAULT_HORAS)
+        horas_por_categoria = getattr(settings, 'SLA_HORAS_POR_CATEGORIA', {}) or {}
+
+        horas = None
+        if self.categoria_id and horas_por_categoria:
+            cat_nombre = (getattr(self.categoria, 'nombre', '') or '').strip().lower()
+            if cat_nombre in horas_por_categoria:
+                horas = horas_por_categoria[cat_nombre]
+
+        if horas is None:
+            horas = horas_por_prioridad.get(
+                self.prioridad,
+                self.SLA_DEFAULT_HORAS.get(self.prioridad, 72),
+            )
+
+        base = base_dt or self.creado_el or timezone.now()
+        return base + timedelta(hours=int(horas))
+
+    def save(self, *args, **kwargs):
+        """
+        Reglas de ciclo de vida para timestamps explícitos:
+        - cerrado_el: se asigna al transicionar a CERRADO, se preserva en ediciones posteriores
+          mientras siga CERRADO, y se limpia (None) explícitamente si el ticket se reabre.
+        - sla_vencimiento: se calcula al crear y se recalcula al cambiar prioridad o categoría.
+        """
+        now = timezone.now()
+        update_fields = kwargs.get('update_fields')
+        extra_fields = set()
+
+        if self._state.adding or not self.pk:
+            if self.estado == self.Estados.CERRADO:
+                if self.cerrado_el is None:
+                    self.cerrado_el = now
+            else:
+                self.cerrado_el = None
+
+            if self.sla_vencimiento is None:
+                self.sla_vencimiento = self.calcular_sla_vencimiento(base_dt=now)
+        else:
+            previo = (
+                Ticket.objects.filter(pk=self.pk)
+                .values('estado', 'prioridad', 'categoria_id', 'cerrado_el', 'creado_el')
+                .first()
+            )
+            if previo is not None:
+                if self.estado == self.Estados.CERRADO and previo['estado'] != self.Estados.CERRADO:
+                    if self.cerrado_el is None or self.cerrado_el == previo['cerrado_el']:
+                        self.cerrado_el = now
+                        extra_fields.add('cerrado_el')
+                elif self.estado != self.Estados.CERRADO and previo['estado'] == self.Estados.CERRADO:
+                    # Regla explícita de reapertura: se limpia cerrado_el porque el ciclo vuelve a estar abierto.
+                    self.cerrado_el = None
+                    extra_fields.add('cerrado_el')
+                elif self.estado == self.Estados.CERRADO and previo['estado'] == self.Estados.CERRADO:
+                    # Preservar el timestamp de cierre ante ediciones posteriores no relacionadas.
+                    if self.cerrado_el is None and previo['cerrado_el'] is not None:
+                        self.cerrado_el = previo['cerrado_el']
+
+                cambio_sla = (
+                    self.prioridad != previo['prioridad']
+                    or self.categoria_id != previo['categoria_id']
+                )
+                if cambio_sla or self.sla_vencimiento is None:
+                    self.sla_vencimiento = self.calcular_sla_vencimiento(base_dt=previo['creado_el'])
+                    extra_fields.add('sla_vencimiento')
+
+        if update_fields is not None and extra_fields:
+            kwargs['update_fields'] = list(set(update_fields) | extra_fields)
+
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"#{self.id} - {self.titulo} ({self.get_estado_display()})"
+
+
+class AdjuntoTicket(models.Model):
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name='adjuntos')
+    archivo = models.FileField(upload_to='tickets/adjuntos/', storage=private_media_storage)
+    nombre_original = models.CharField(max_length=255)
+    tamano = models.PositiveIntegerField(default=0)
+    creado_el = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado_el', 'id']
+
+    def __str__(self):
+        return f"Adjunto #{self.id} ({self.nombre_original}) - Ticket #{self.ticket_id}"
 
 class Respuesta(models.Model):
     ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name='respuestas')

@@ -56,20 +56,33 @@ export default function NewTicketDialog({ open, onClose, onCreated }) {
   };
 
   const MAX_SIZE = 5 * 1024 * 1024;
-  // Mismas extensiones que acepta el backend (sin SVG).
+  // Mismas extensiones/MIME que acepta el backend (SVG explícitamente bloqueado).
   const ACCEPT = "image/png,image/jpeg,image/gif,image/webp,application/pdf";
+  const ALLOWED_TYPES = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "application/pdf",
+  ]);
+  const ALLOWED_EXT = /\.(pdf|png|jpe?g|gif|webp)$/i;
 
   const handleFiles = (incoming) => {
     if (!incoming) return;
     setError("");
     const next = [...files];
     for (const f of Array.from(incoming)) {
+      const nameLower = (f.name || "").toLowerCase();
+      if (nameLower.endsWith(".svg") || f.type === "image/svg+xml") {
+        setError(`"${f.name}" está bloqueado por seguridad (no se permiten SVG).`);
+        continue;
+      }
       if (f.size > MAX_SIZE) {
         setError(`"${f.name}" supera el límite de 5 MB.`);
         continue;
       }
-      if (!/^image\//.test(f.type) && f.type !== "application/pdf") {
-        setError(`"${f.name}" no es una imagen ni PDF.`);
+      if (!ALLOWED_TYPES.has(f.type) || !ALLOWED_EXT.test(nameLower)) {
+        setError(`"${f.name}" no es una imagen permitida (PNG, JPG, GIF, WEBP) ni PDF.`);
         continue;
       }
       if (next.length >= 5) {
@@ -93,7 +106,7 @@ export default function NewTicketDialog({ open, onClose, onCreated }) {
     formData.append("descripcion", description.trim());
     formData.append("categoria", categoryId);
     formData.append("area_responsable", areaId);
-    files.forEach((file) => formData.append("archivo_adjunto", file));
+    files.forEach((file) => formData.append("adjuntos", file));
 
     setSubmitting(true);
     try {

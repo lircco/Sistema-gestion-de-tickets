@@ -1,3 +1,4 @@
+import mimetypes
 import os
 
 from django.conf import settings
@@ -8,13 +9,18 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import models
 from django.db.models import Count
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
+from django.middleware.csrf import get_token as get_csrf_token
 from rest_framework import viewsets, mixins, filters, permissions, status
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from .auth import clear_jwt_cookies, enforce_csrf, set_jwt_cookies
 from .models import Ticket, Usuario, Area, Categoria, Respuesta, Notificacion, Articulo
 from .serializers import (
     TicketSerializer, RegistroSerializer, AreaSerializer, CategoriaSerializer,
@@ -209,14 +215,50 @@ class TicketViewSet(viewsets.ModelViewSet):
 
         return Response(RespuestaSerializer(respuesta).data, status=status.HTTP_201_CREATED)
 
+    def _servir_archivo_adjunto(self, archivo_field, nombre_original=None):
+        nombre_crudo = os.path.basename((nombre_original or archivo_field.name).replace('\\', '/'))
+        nombre = ''.join(ch for ch in nombre_crudo if ch >= ' ' and ch not in {'"', '\r', '\n', '\x00'}) or 'adjunto'
+        content_type, _ = mimetypes.guess_type(nombre)
+        # Bloqueamos cualquier tipo activo o ejecutable por defensa en profundidad.
+        if not content_type or content_type in ('image/svg+xml', 'text/html', 'application/javascript'):
+            content_type = 'application/octet-stream'
+
+        accel_prefix = getattr(settings, 'PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX', '')
+        if accel_prefix:
+            prefijo = accel_prefix.rstrip('/')
+            response = HttpResponse(content_type=content_type)
+            response['X-Accel-Redirect'] = f'{prefijo}/{archivo_field.name}'
+            response['Content-Disposition'] = f'inline; filename="{nombre}"'
+        else:
+            try:
+                file_handle = archivo_field.open('rb')
+            except FileNotFoundError as exc:
+                raise Http404('El archivo adjunto no se encuentra disponible.') from exc
+            response = FileResponse(file_handle, content_type=content_type, filename=nombre)
+
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response
+
     @action(detail=True, methods=['get'])
     def adjunto(self, request, pk=None):
-        # Sirve el adjunto solo a quien puede ver el ticket (get_object aplica get_queryset).
+        # Sirve el primer adjunto solo a quien puede ver el ticket (get_object aplica get_queryset).
         ticket = self.get_object()
-        if not ticket.archivo_adjunto:
-            raise Http404('El ticket no tiene adjunto.')
-        nombre = os.path.basename(ticket.archivo_adjunto.name)
-        return FileResponse(ticket.archivo_adjunto.open('rb'), filename=nombre)
+        primer_adjunto = ticket.adjuntos.first()
+        if primer_adjunto and primer_adjunto.archivo:
+            return self._servir_archivo_adjunto(primer_adjunto.archivo, primer_adjunto.nombre_original)
+        if ticket.archivo_adjunto:
+            return self._servir_archivo_adjunto(ticket.archivo_adjunto)
+        raise Http404('El ticket no tiene adjunto.')
+
+    @action(detail=True, methods=['get'], url_path=r'adjuntos/(?P<adjunto_id>\d+)', url_name='adjunto-detalle')
+    def adjunto_detalle(self, request, pk=None, adjunto_id=None):
+        # Exige JWT y las mismas reglas de visibilidad de get_queryset(), verificando
+        # además que el adjunto pertenezca explícitamente al ticket solicitado (anti-IDOR).
+        ticket = self.get_object()
+        adjunto = ticket.adjuntos.filter(pk=adjunto_id).first()
+        if not adjunto or not adjunto.archivo:
+            raise Http404('Adjunto no encontrado.')
+        return self._servir_archivo_adjunto(adjunto.archivo, adjunto.nombre_original)
 
 
 class AreaViewSet(viewsets.ReadOnlyModelViewSet):
@@ -282,6 +324,8 @@ class UsuarioActualView(APIView):
     MAX_FOTO_BYTES = 5 * 1024 * 1024
 
     def get(self, request):
+        # Asegura que el navegador reciba la cookie csrftoken para mutaciones autenticadas por cookie.
+        get_csrf_token(request)
         usuario = request.user
         foto_url = None
         if usuario.foto_perfil:
@@ -366,7 +410,62 @@ class UsuarioActualView(APIView):
         }, status=status.HTTP_200_OK)
 
 
+class CookieTokenObtainPairView(TokenObtainPairView):
+    """Emite JWT y los entrega además en cookies HttpOnly seguras."""
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == status.HTTP_200_OK:
+            access = response.data.get("access")
+            refresh = response.data.get("refresh")
+            if access:
+                set_jwt_cookies(response, access, refresh)
+                get_csrf_token(request)
+        return response
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    """Renueva el access token leyendo el refresh desde el body o la cookie HttpOnly."""
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        refresh_cookie_name = getattr(settings, "JWT_AUTH_REFRESH_COOKIE", "refresh_token")
+        from_cookie = not request.data.get("refresh")
+        raw_refresh = request.data.get("refresh") or request.COOKIES.get(refresh_cookie_name)
+
+        if from_cookie and raw_refresh:
+            enforce_csrf(request)
+
+        if not raw_refresh:
+            response = Response(
+                {"detail": "No se proporcionó un token de refresco.", "code": "token_not_valid"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            clear_jwt_cookies(response)
+            return response
+
+        serializer = self.get_serializer(data={"refresh": raw_refresh})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, InvalidToken) as exc:
+            response = Response(
+                {"detail": str(exc), "code": "token_not_valid"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            if from_cookie:
+                clear_jwt_cookies(response)
+            return response
+
+        data = serializer.validated_data
+        response = Response(data, status=status.HTTP_200_OK)
+        set_jwt_cookies(response, data.get("access"), data.get("refresh"))
+        get_csrf_token(request)
+        return response
+
+
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -374,16 +473,33 @@ class LoginView(APIView):
         user = authenticate(request, username=request.data.get('username'), password=request.data.get('password'))
         if user:
             login(request, user)
-            return Response(UsuarioSerializer(user).data)
+            response = Response(UsuarioSerializer(user).data)
+            refresh = RefreshToken.for_user(user)
+            set_jwt_cookies(response, refresh.access_token, refresh)
+            get_csrf_token(request)
+            return response
         return Response({'error': 'Credenciales inválidas'}, status=status.HTTP_401_UNAUTHORIZED)
 
 
 class LogoutView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
+        refresh_cookie_name = getattr(settings, "JWT_AUTH_REFRESH_COOKIE", "refresh_token")
+        from_cookie = not request.data.get("refresh")
+        raw_refresh = request.data.get("refresh") or request.COOKIES.get(refresh_cookie_name)
+        if from_cookie and (raw_refresh or request.COOKIES.get(getattr(settings, "JWT_AUTH_COOKIE", "access_token"))):
+            enforce_csrf(request)
+        if raw_refresh:
+            try:
+                RefreshToken(raw_refresh).blacklist()
+            except TokenError:
+                pass
         logout(request)
-        return Response({'message': 'Sesión cerrada correctamente'})
+        response = Response({'message': 'Sesión cerrada correctamente'})
+        clear_jwt_cookies(response)
+        return response
 
 
 # --- VISTA DE RECUPERACIÓN DE CONTRASEÑA ---

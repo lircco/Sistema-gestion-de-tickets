@@ -15,6 +15,7 @@ import {
 } from "@mui/material";
 import { AddCircleOutlined, AttachFileOutlined } from "@mui/icons-material";
 import { api } from "../../lib/api";
+import { getTicketAdjuntos } from "../../lib/adjuntos";
 import { StatusBadge } from "../shared/Badges";
 import TicketMobileCard from "../shared/TicketMobileCard";
 
@@ -82,29 +83,34 @@ export default function UserTicketsTable({ tickets, onOpenNew, onOpenTicket }) {
                       <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
                         {r.descripcion}
                       </Typography>
-                      {r.archivo_adjunto &&
-                        r.archivo_adjunto !== "null" &&
-                        r.archivo_adjunto !== "" && (
+                      {(() => {
+                        const adjuntos = getTicketAdjuntos(r);
+                        if (adjuntos.length === 0) return null;
+                        return (
                           <Stack
                             direction="row"
                             spacing={0.5}
                             sx={{ mt: 0.8, flexWrap: "wrap", gap: 0.5 }}
                           >
-                            <Chip
-                              size="small"
-                              clickable
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                api
-                                  .abrirAdjunto(r.id)
-                                  .catch(() => alert("No se pudo abrir el adjunto."));
-                              }}
-                              icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
-                              label="Ver adjunto"
-                              sx={{ fontSize: 11, maxWidth: 200 }}
-                            />
+                            {adjuntos.map((adj, idx) => (
+                              <Chip
+                                key={adj.id ?? `legacy-${idx}`}
+                                size="small"
+                                clickable
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  api
+                                    .abrirAdjunto(r.id, adj.id)
+                                    .catch(() => alert("No se pudo abrir el adjunto."));
+                                }}
+                                icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
+                                label={adj.nombre_original || "Ver adjunto"}
+                                sx={{ fontSize: 11, maxWidth: 200 }}
+                              />
+                            ))}
                           </Stack>
-                        )}
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <Chip size="small" label={r.categoria_nombre} />

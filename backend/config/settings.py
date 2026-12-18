@@ -29,9 +29,14 @@ if not SECRET_KEY:
         )
     SECRET_KEY = "django-insecure-solo-para-desarrollo-local"
 
-ALLOWED_HOSTS = os.environ.get(
-    "DJANGO_ALLOWED_HOSTS", "api.app2.academia.ar,127.0.0.1,localhost"
-).split(",")
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in (
+        os.environ.get("DJANGO_ALLOWED_HOSTS")
+        or "ingenieriacomputacion.com.ar,api.ingenieriacomputacion.com.ar,api.app2.academia.ar,127.0.0.1,localhost"
+    ).split(",")
+    if h.strip()
+]
 
 
 # Application definition
@@ -44,6 +49,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "api",
 ]
@@ -151,15 +157,25 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-CORS_ALLOWED_ORIGINS = os.environ.get(
-    "CORS_ALLOWED_ORIGINS",
-    "http://localhost:5173,https://app2.academia.ar",
-).split(",")
+CORS_ALLOWED_ORIGINS = [
+    o.strip()
+    for o in (
+        os.environ.get("CORS_ALLOWED_ORIGINS")
+        or "http://localhost:5173,https://ingenieriacomputacion.com.ar,https://app2.academia.ar"
+    ).split(",")
+    if o.strip()
+]
+# Necesario para que el navegador envíe y reciba cookies HttpOnly (JWT) entre orígenes permitidos.
+CORS_ALLOW_CREDENTIALS = True
 
-CSRF_TRUSTED_ORIGINS = os.environ.get(
-    "CSRF_TRUSTED_ORIGINS",
-    "http://localhost:5173,https://app2.academia.ar,https://api.app2.academia.ar",
-).split(",")
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in (
+        os.environ.get("CSRF_TRUSTED_ORIGINS")
+        or "http://localhost:5173,https://ingenieriacomputacion.com.ar,https://api.ingenieriacomputacion.com.ar,https://app2.academia.ar,https://api.app2.academia.ar"
+    ).split(",")
+    if o.strip()
+]
 
 # Sitio servido por HTTPS detrás de un proxy que termina el TLS (nginx, balanceador).
 # Apagado por defecto: con las cookies Secure, el panel /admin/ no funciona por HTTP.
@@ -189,9 +205,14 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 
 DEFAULT_FROM_EMAIL = f"Sistema de Tickets Universidad <{EMAIL_HOST_USER}>"
 
-# 2. Configuración de Archivos Adjuntos (Para los PDFs e imágenes de los tickets)
+# 2. Configuración de Archivos (públicos para perfiles; privados para adjuntos de tickets)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_MEDIA_ROOT = Path(
+    (os.environ.get("PRIVATE_MEDIA_ROOT") or "").strip() or (BASE_DIR / "private_media")
+)
+# Prefijo interno opcional para delegar descargas al reverse proxy (ej. /internal-private-media/)
+PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX = (os.environ.get("PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX") or "").strip()
 
 # 3. Modelo de Usuario Personalizado
 AUTH_USER_MODEL = "api.Usuario"
@@ -211,9 +232,38 @@ import sys
 _TESTING = sys.argv[1:2] == ["test"]
 AUTH_THROTTLE_RATE = "10000/minute" if _TESTING else os.environ.get("AUTH_THROTTLE_RATE", "10/minute")
 
+# Caché para throttling compartido entre workers (Gunicorn): usa Redis cuando REDIS_URL está
+# definido fuera de tests, y mantiene LocMemCache por defecto para desarrollo simple y tests.
+REDIS_URL = (os.environ.get("REDIS_URL") or "").strip()
+CACHE_KEY_PREFIX = (os.environ.get("CACHE_KEY_PREFIX") or "").strip() or "unraftickets"
+if REDIS_URL and not _TESTING:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": CACHE_KEY_PREFIX,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "unraftickets-local-cache",
+        }
+    }
+
+# Reglas de SLA en horas por prioridad (configurables por entorno; overrides opcionales por categoría).
+SLA_HORAS_POR_PRIORIDAD = {
+    "ALTA": int((os.environ.get("SLA_HOURS_ALTA") or "").strip() or "24"),
+    "MEDIA": int((os.environ.get("SLA_HOURS_MEDIA") or "").strip() or "72"),
+    "BAJA": int((os.environ.get("SLA_HOURS_BAJA") or "").strip() or "120"),
+}
+# Diccionario opcional: nombre de categoría en minúsculas -> horas de SLA (tiene prioridad si aplica).
+SLA_HORAS_POR_CATEGORIA = {}
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "api.auth.CookieJWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_THROTTLE_CLASSES": ("api.throttling.AutenticacionRateThrottle",),
@@ -223,13 +273,31 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.environ["THROTTLE_NUM_PROXIES"]) if os.environ.get("THROTTLE_NUM_PROXIES") else None,
 }
 
-# Configuración opcional para que los tokens duren más tiempo (por defecto duran 5 minutos)
+# Configuración de JWT con vida corta de access token, rotación y blacklist de refresh tokens.
 from datetime import timedelta
 
+JWT_ACCESS_TOKEN_MINUTES = int((os.environ.get("JWT_ACCESS_TOKEN_MINUTES") or "").strip() or "15")
+JWT_REFRESH_TOKEN_DAYS = int((os.environ.get("JWT_REFRESH_TOKEN_DAYS") or "").strip() or "7")
+
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(days=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=JWT_ACCESS_TOKEN_MINUTES),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=JWT_REFRESH_TOKEN_DAYS),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+# Cookies HttpOnly para entrega/renovación segura de JWT (configurable por entorno).
+JWT_AUTH_COOKIE = (os.environ.get("JWT_AUTH_COOKIE") or "").strip() or "access_token"
+JWT_AUTH_REFRESH_COOKIE = (os.environ.get("JWT_AUTH_REFRESH_COOKIE") or "").strip() or "refresh_token"
+JWT_AUTH_COOKIE_PATH = (os.environ.get("JWT_AUTH_COOKIE_PATH") or "").strip() or "/"
+JWT_AUTH_REFRESH_COOKIE_PATH = (os.environ.get("JWT_AUTH_REFRESH_COOKIE_PATH") or "").strip() or "/api/"
+JWT_AUTH_COOKIE_SAMESITE = (os.environ.get("JWT_AUTH_COOKIE_SAMESITE") or "").strip() or "Lax"
+JWT_AUTH_COOKIE_DOMAIN = (os.environ.get("JWT_AUTH_COOKIE_DOMAIN") or "").strip() or None
+_jwt_cookie_secure_env = os.environ.get("JWT_COOKIE_SECURE")
+if _jwt_cookie_secure_env is not None and _jwt_cookie_secure_env != "":
+    JWT_AUTH_COOKIE_SECURE = _jwt_cookie_secure_env.lower() == "true"
+else:
+    JWT_AUTH_COOKIE_SECURE = DJANGO_HTTPS
 
 AUTHENTICATION_BACKENDS = ['api.auth.CustomAuthBackend', 'django.contrib.auth.backends.ModelBackend']

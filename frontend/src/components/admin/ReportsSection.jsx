@@ -131,7 +131,7 @@ export default function ReportsSection({ tickets = [], stats, admin }) {
             color={slaEnRiesgo > 0 ? "error.main" : "success.main"}
             label="SLA EN RIESGO"
             value={slaEnRiesgo}
-            delta={slaEnRiesgo > 0 ? "! Prioridad alta sin cerrar" : "OK"}
+            delta={slaEnRiesgo > 0 ? "! SLA vencido o próximo a vencer" : "OK"}
             deltaColor={slaEnRiesgo > 0 ? "error.main" : "success.main"}
           />
         </Box>
