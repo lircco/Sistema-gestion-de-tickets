@@ -89,6 +89,24 @@ describe("computeAvgLeadTimeHours", () => {
     ];
     expect(computeAvgLeadTimeHours(tickets)).toBe(15);
   });
+
+  it("prioritizes explicit cerrado_el over actualizado_el when present", () => {
+    const tickets = [
+      {
+        estado: "CERRADO",
+        creado_el: "2026-01-01T00:00:00Z",
+        cerrado_el: "2026-01-01T06:00:00Z", // 6h real
+        actualizado_el: "2026-01-05T00:00:00Z", // edición posterior ignorada
+      },
+      {
+        estado: "CERRADO",
+        creado_el: "2026-01-01T00:00:00Z",
+        cerrado_el: null, // fallback legado -> 10h
+        actualizado_el: "2026-01-01T10:00:00Z",
+      },
+    ];
+    expect(computeAvgLeadTimeHours(tickets)).toBe(8);
+  });
 });
 
 describe("computeLeadTimeByArea", () => {
@@ -146,7 +164,7 @@ describe("computeCategoriaDistribution", () => {
 });
 
 describe("computeSlaEnRiesgo", () => {
-  it("counts ALTA priority tickets that are not CERRADO", () => {
+  it("falls back to ALTA priority open tickets when sla_vencimiento is absent", () => {
     const tickets = [
       { prioridad: "ALTA", estado: "ABIERTO" },
       { prioridad: "ALTA", estado: "EN_PROGRESO" },
@@ -154,6 +172,23 @@ describe("computeSlaEnRiesgo", () => {
       { prioridad: "MEDIA", estado: "ABIERTO" },
     ];
     expect(computeSlaEnRiesgo(tickets)).toBe(2);
+  });
+
+  it("uses explicit sla_vencimiento (overdue or within 4h) and ignores closed tickets", () => {
+    const now = new Date("2026-05-10T12:00:00Z");
+    const tickets = [
+      // Vencido (hace 2h) -> en riesgo aunque sea MEDIA
+      { prioridad: "MEDIA", estado: "ABIERTO", sla_vencimiento: "2026-05-10T10:00:00Z" },
+      // Próximo a vencer (en 3h, <= 4h) -> en riesgo
+      { prioridad: "BAJA", estado: "EN_PROGRESO", sla_vencimiento: "2026-05-10T15:00:00Z" },
+      // A tiempo (en 20h) -> NO en riesgo aunque sea ALTA
+      { prioridad: "ALTA", estado: "ABIERTO", sla_vencimiento: "2026-05-11T08:00:00Z" },
+      // Cerrado con SLA vencido -> NO en riesgo
+      { prioridad: "ALTA", estado: "CERRADO", sla_vencimiento: "2026-05-09T00:00:00Z" },
+      // Dato legado sin sla_vencimiento y prioridad ALTA -> fallback en riesgo
+      { prioridad: "ALTA", estado: "ABIERTO", sla_vencimiento: null },
+    ];
+    expect(computeSlaEnRiesgo(tickets, now)).toBe(3);
   });
 });
 

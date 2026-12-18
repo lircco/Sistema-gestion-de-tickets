@@ -217,6 +217,35 @@ import sys
 _TESTING = sys.argv[1:2] == ["test"]
 AUTH_THROTTLE_RATE = "10000/minute" if _TESTING else os.environ.get("AUTH_THROTTLE_RATE", "10/minute")
 
+# Caché para throttling compartido entre workers (Gunicorn): usa Redis cuando REDIS_URL está
+# definido fuera de tests, y mantiene LocMemCache por defecto para desarrollo simple y tests.
+REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+CACHE_KEY_PREFIX = os.environ.get("CACHE_KEY_PREFIX", "unraftickets")
+if REDIS_URL and not _TESTING:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": CACHE_KEY_PREFIX,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "unraftickets-local-cache",
+        }
+    }
+
+# Reglas de SLA en horas por prioridad (configurables por entorno; overrides opcionales por categoría).
+SLA_HORAS_POR_PRIORIDAD = {
+    "ALTA": int(os.environ.get("SLA_HOURS_ALTA", "24")),
+    "MEDIA": int(os.environ.get("SLA_HOURS_MEDIA", "72")),
+    "BAJA": int(os.environ.get("SLA_HOURS_BAJA", "120")),
+}
+# Diccionario opcional: nombre de categoría en minúsculas -> horas de SLA (tiene prioridad si aplica).
+SLA_HORAS_POR_CATEGORIA = {}
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "api.auth.CookieJWTAuthentication",

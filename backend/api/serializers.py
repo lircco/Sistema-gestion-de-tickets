@@ -140,7 +140,7 @@ class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = '__all__'
-        read_only_fields = ['creado_por', 'creado_el', 'actualizado_el']
+        read_only_fields = ['creado_por', 'creado_el', 'actualizado_el', 'cerrado_el', 'sla_vencimiento']
 
     def get_creado_por_foto_perfil(self, obj):
         if not obj.creado_por or not obj.creado_por.foto_perfil:
