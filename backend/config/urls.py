@@ -21,8 +21,8 @@ urlpatterns = [
     path('api/', include('api.urls')), 
     path('api-auth/', include('rest_framework.urls')),
 
-    # Servir archivos de medios (fotos de perfil, adjuntos)
-    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    # Servir únicamente archivos públicos de perfiles (los adjuntos de tickets son privados vía API JWT)
+    re_path(r'^media/perfiles/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT / 'perfiles'}),
 ]
 
 if settings.DEBUG:

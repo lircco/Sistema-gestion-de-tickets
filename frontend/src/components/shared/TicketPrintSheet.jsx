@@ -1,6 +1,7 @@
 import React from "react";
 import { Box, Typography } from "@mui/material";
 import { estadoLabel } from "../../lib/estados";
+import { getTicketAdjuntos } from "../../lib/adjuntos";
 
 const ROL_LABELS = {
   ESTUDIANTE: "Estudiante",
@@ -31,13 +32,6 @@ function formatDateTime(value) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function getAttachmentName(archivoAdjunto) {
-  if (!archivoAdjunto || archivoAdjunto === "null" || archivoAdjunto === "") return null;
-  const raw = String(archivoAdjunto).split("?")[0];
-  const parts = raw.split("/");
-  return decodeURIComponent(parts[parts.length - 1] || raw);
 }
 
 function PrintMetaBox({ label, value, subtitle, accentColor }) {
@@ -157,7 +151,9 @@ export default function TicketPrintSheet({ ticket, viewer }) {
 
   const respuestas = ticket.respuestas || [];
   const totalInteracciones = 1 + respuestas.length;
-  const adjuntoNombre = getAttachmentName(ticket.archivo_adjunto);
+  const adjuntos = getTicketAdjuntos(ticket);
+  const adjuntoNombres = adjuntos.map((a) => a.nombre_original).filter(Boolean);
+  const adjuntoNombre = adjuntoNombres.length > 0 ? adjuntoNombres.join(", ") : null;
 
   const intervencionesStaff = respuestas
     .filter((r) => r.autor_rol === "STAFF" || r.autor_rol === "SUPERVISOR")
@@ -340,7 +336,13 @@ export default function TicketPrintSheet({ ticket, viewer }) {
         />
         <PrintMetaBox
           label="Archivo Adjunto"
-          value={adjuntoNombre ? "Incluido" : "Sin adjunto"}
+          value={
+            adjuntoNombres.length === 0
+              ? "Sin adjunto"
+              : adjuntoNombres.length === 1
+                ? "Incluido"
+                : `${adjuntoNombres.length} archivos`
+          }
           subtitle={adjuntoNombre || "No se adjuntaron archivos"}
           accentColor="#f5b400"
         />

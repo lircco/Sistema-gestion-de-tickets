@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
+from .storage import private_media_storage
+
 class Area(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     descripcion = models.TextField(blank=True, null=True)
@@ -79,6 +81,20 @@ class Ticket(models.Model):
 
     def __str__(self):
         return f"#{self.id} - {self.titulo} ({self.get_estado_display()})"
+
+
+class AdjuntoTicket(models.Model):
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name='adjuntos')
+    archivo = models.FileField(upload_to='tickets/adjuntos/', storage=private_media_storage)
+    nombre_original = models.CharField(max_length=255)
+    tamano = models.PositiveIntegerField(default=0)
+    creado_el = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado_el', 'id']
+
+    def __str__(self):
+        return f"Adjunto #{self.id} ({self.nombre_original}) - Ticket #{self.ticket_id}"
 
 class Respuesta(models.Model):
     ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name='respuestas')

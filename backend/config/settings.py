@@ -189,9 +189,12 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 
 DEFAULT_FROM_EMAIL = f"Sistema de Tickets Universidad <{EMAIL_HOST_USER}>"
 
-# 2. Configuración de Archivos Adjuntos (Para los PDFs e imágenes de los tickets)
+# 2. Configuración de Archivos (públicos para perfiles; privados para adjuntos de tickets)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_MEDIA_ROOT = Path(os.environ.get("PRIVATE_MEDIA_ROOT", str(BASE_DIR / "private_media")))
+# Prefijo interno opcional para delegar descargas al reverse proxy (ej. /internal-private-media/)
+PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX = os.environ.get("PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX", "")
 
 # 3. Modelo de Usuario Personalizado
 AUTH_USER_MODEL = "api.Usuario"
