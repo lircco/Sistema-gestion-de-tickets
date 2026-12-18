@@ -9,6 +9,7 @@ packaging==26.2
 psycopg2-binary==2.9.12
 PyJWT==2.15.1
 python-dotenv==1.2.2
+redis==5.2.1
 sqlparse==0.6.1
 tzdata==2026.2
 whitenoise==6.7.0

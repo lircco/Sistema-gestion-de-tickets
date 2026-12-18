@@ -16,14 +16,22 @@ export function filterTickets(tickets, query) {
   );
 }
 
-// Horas transcurridas entre creado_el y actualizado_el de tickets CERRADO,
-// como aproximación de lead time real (el backend no tiene un timestamp
-// dedicado de resolución).
+// Timestamp efectivo de cierre: prioriza el campo explícito `cerrado_el` y hace fallback a
+// `actualizado_el` para registros históricos donde `cerrado_el` es null.
+function getResolutionTimestamp(ticket) {
+  return ticket.cerrado_el || ticket.actualizado_el || null;
+}
+
+// Horas transcurridas entre `creado_el` y `cerrado_el` (con fallback a `actualizado_el`)
+// sobre tickets CERRADO.
 export function computeAvgLeadTimeHours(tickets) {
-  const cerrados = tickets.filter((t) => t.estado === "CERRADO" && t.creado_el && t.actualizado_el);
+  const cerrados = tickets.filter(
+    (t) => t.estado === "CERRADO" && t.creado_el && getResolutionTimestamp(t),
+  );
   if (cerrados.length === 0) return null;
   const totalHours = cerrados.reduce((sum, t) => {
-    const hours = (new Date(t.actualizado_el) - new Date(t.creado_el)) / 3600000;
+    const fin = getResolutionTimestamp(t);
+    const hours = (new Date(fin) - new Date(t.creado_el)) / 3600000;
     return sum + Math.max(hours, 0);
   }, 0);
   return totalHours / cerrados.length;
@@ -32,11 +40,12 @@ export function computeAvgLeadTimeHours(tickets) {
 // Lead time promedio (horas) agrupado por area_nombre, solo tickets CERRADO.
 export function computeLeadTimeByArea(tickets) {
   const cerrados = tickets.filter(
-    (t) => t.estado === "CERRADO" && t.area_nombre && t.creado_el && t.actualizado_el,
+    (t) => t.estado === "CERRADO" && t.area_nombre && t.creado_el && getResolutionTimestamp(t),
   );
   const byArea = new Map();
   for (const t of cerrados) {
-    const hours = Math.max((new Date(t.actualizado_el) - new Date(t.creado_el)) / 3600000, 0);
+    const fin = getResolutionTimestamp(t);
+    const hours = Math.max((new Date(fin) - new Date(t.creado_el)) / 3600000, 0);
     const entry = byArea.get(t.area_nombre) || { sum: 0, count: 0 };
     entry.sum += hours;
     entry.count += 1;
@@ -61,10 +70,22 @@ export function computeCategoriaDistribution(tickets) {
     .sort((a, b) => b.percent - a.percent);
 }
 
-// Heurística real de "SLA en riesgo": tickets de prioridad ALTA que
-// todavía no se cerraron (no hay un campo de deadline/SLA en el backend).
-export function computeSlaEnRiesgo(tickets) {
-  return tickets.filter((t) => t.prioridad === "ALTA" && t.estado !== "CERRADO").length;
+const SLA_RISK_WINDOW_MS = 4 * 3600 * 1000;
+
+// "SLA en riesgo": tickets no cerrados cuyo `sla_vencimiento` ya venció o vence en <= 4 horas.
+// Para datos históricos sin `sla_vencimiento` (null), mantiene el fallback: prioridad ALTA abierta.
+export function computeSlaEnRiesgo(tickets, now = new Date()) {
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  return tickets.filter((t) => {
+    if (t.estado === "CERRADO") return false;
+    if (t.sla_vencimiento) {
+      const deadlineMs = new Date(t.sla_vencimiento).getTime();
+      if (!Number.isNaN(deadlineMs)) {
+        return deadlineMs - nowMs <= SLA_RISK_WINDOW_MS;
+      }
+    }
+    return t.prioridad === "ALTA";
+  }).length;
 }
 
 // Porcentaje real de tickets resueltos (CERRADO) sobre el total.
@@ -93,8 +114,9 @@ export function computeAreaBreakdown(tickets) {
     else if (t.estado === "EN_PROGRESO") entry.enProgreso += 1;
     else if (t.estado === "CERRADO") {
       entry.cerrados += 1;
-      if (t.creado_el && t.actualizado_el) {
-        const hours = Math.max((new Date(t.actualizado_el) - new Date(t.creado_el)) / 3600000, 0);
+      const fin = getResolutionTimestamp(t);
+      if (t.creado_el && fin) {
+        const hours = Math.max((new Date(fin) - new Date(t.creado_el)) / 3600000, 0);
         entry.leadSum += hours;
         entry.leadCount += 1;
       }

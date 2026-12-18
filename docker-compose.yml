@@ -17,12 +17,26 @@ services:
     networks:
       - internal
 
+  redis:
+    image: redis:7-alpine
+    container_name: app2-redis
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
   backend:
     build: ./backend
     container_name: app2-backend
     restart: always
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     # .env (raíz) con las variables de .env.example; backend/.env es opcional
     env_file:
@@ -45,6 +59,11 @@ services:
       EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
       STAFF_REGISTRATION_CODE: ${STAFF_REGISTRATION_CODE:-}
       PASSWORD_RESET_TIMEOUT: ${PASSWORD_RESET_TIMEOUT:-1800}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/1}
+      CACHE_KEY_PREFIX: ${CACHE_KEY_PREFIX:-unraftickets}
+      SLA_HOURS_ALTA: ${SLA_HOURS_ALTA:-24}
+      SLA_HOURS_MEDIA: ${SLA_HOURS_MEDIA:-72}
+      SLA_HOURS_BAJA: ${SLA_HOURS_BAJA:-120}
       VIRTUAL_HOST: api.app2.academia.ar,localhost
       VIRTUAL_PORT: 8000
       LETSENCRYPT_HOST: api.app2.academia.ar
