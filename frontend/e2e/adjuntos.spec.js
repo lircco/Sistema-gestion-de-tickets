@@ -38,8 +38,12 @@ test.describe("Adjuntos", () => {
     // page.request comparte automáticamente las cookies HttpOnly de la sesión del navegador.
     const [area] = await (await page.request.get(`${api}/areas/`)).json();
     const [categoria] = await (await page.request.get(`${api}/categorias/`)).json();
+    const cookies = await page.context().cookies();
+    const csrfCookie = cookies.find((c) => c.name === "csrftoken");
+    const headers = csrfCookie ? { "X-CSRFToken": csrfCookie.value } : {};
 
     const respuesta = await page.request.post(`${api}/tickets/`, {
+      headers,
       multipart: {
         titulo: "Adjunto no permitido",
         descripcion: "d",
