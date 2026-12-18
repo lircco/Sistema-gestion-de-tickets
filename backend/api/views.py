@@ -1,3 +1,4 @@
+import mimetypes
 import os
 
 from django.conf import settings
@@ -8,7 +9,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import models
 from django.db.models import Count
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.middleware.csrf import get_token as get_csrf_token
 from rest_framework import viewsets, mixins, filters, permissions, status
 from rest_framework.decorators import action
@@ -214,14 +215,50 @@ class TicketViewSet(viewsets.ModelViewSet):
 
         return Response(RespuestaSerializer(respuesta).data, status=status.HTTP_201_CREATED)
 
+    def _servir_archivo_adjunto(self, archivo_field, nombre_original=None):
+        nombre_crudo = os.path.basename((nombre_original or archivo_field.name).replace('\\', '/'))
+        nombre = ''.join(ch for ch in nombre_crudo if ch >= ' ' and ch not in {'"', '\r', '\n', '\x00'}) or 'adjunto'
+        content_type, _ = mimetypes.guess_type(nombre)
+        # Bloqueamos cualquier tipo activo o ejecutable por defensa en profundidad.
+        if not content_type or content_type in ('image/svg+xml', 'text/html', 'application/javascript'):
+            content_type = 'application/octet-stream'
+
+        accel_prefix = getattr(settings, 'PRIVATE_MEDIA_ACCEL_REDIRECT_PREFIX', '')
+        if accel_prefix:
+            prefijo = accel_prefix.rstrip('/')
+            response = HttpResponse(content_type=content_type)
+            response['X-Accel-Redirect'] = f'{prefijo}/{archivo_field.name}'
+            response['Content-Disposition'] = f'inline; filename="{nombre}"'
+        else:
+            try:
+                file_handle = archivo_field.open('rb')
+            except FileNotFoundError as exc:
+                raise Http404('El archivo adjunto no se encuentra disponible.') from exc
+            response = FileResponse(file_handle, content_type=content_type, filename=nombre)
+
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response
+
     @action(detail=True, methods=['get'])
     def adjunto(self, request, pk=None):
-        # Sirve el adjunto solo a quien puede ver el ticket (get_object aplica get_queryset).
+        # Sirve el primer adjunto solo a quien puede ver el ticket (get_object aplica get_queryset).
         ticket = self.get_object()
-        if not ticket.archivo_adjunto:
-            raise Http404('El ticket no tiene adjunto.')
-        nombre = os.path.basename(ticket.archivo_adjunto.name)
-        return FileResponse(ticket.archivo_adjunto.open('rb'), filename=nombre)
+        primer_adjunto = ticket.adjuntos.first()
+        if primer_adjunto and primer_adjunto.archivo:
+            return self._servir_archivo_adjunto(primer_adjunto.archivo, primer_adjunto.nombre_original)
+        if ticket.archivo_adjunto:
+            return self._servir_archivo_adjunto(ticket.archivo_adjunto)
+        raise Http404('El ticket no tiene adjunto.')
+
+    @action(detail=True, methods=['get'], url_path=r'adjuntos/(?P<adjunto_id>\d+)', url_name='adjunto-detalle')
+    def adjunto_detalle(self, request, pk=None, adjunto_id=None):
+        # Exige JWT y las mismas reglas de visibilidad de get_queryset(), verificando
+        # además que el adjunto pertenezca explícitamente al ticket solicitado (anti-IDOR).
+        ticket = self.get_object()
+        adjunto = ticket.adjuntos.filter(pk=adjunto_id).first()
+        if not adjunto or not adjunto.archivo:
+            raise Http404('Adjunto no encontrado.')
+        return self._servir_archivo_adjunto(adjunto.archivo, adjunto.nombre_original)
 
 
 class AreaViewSet(viewsets.ReadOnlyModelViewSet):

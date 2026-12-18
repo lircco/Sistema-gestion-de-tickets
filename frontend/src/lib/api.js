@@ -274,12 +274,16 @@ export const api = {
     return await response.json();
   },
 
-  // 6d. ABRIR EL ADJUNTO DE UN TICKET (se descarga con la cookie HttpOnly y se abre en otra pestaña)
-  abrirAdjunto: async (ticketId) => {
+  // 6d. ABRIR UN ADJUNTO DE UN TICKET (descarga con cookie HttpOnly como Blob y libera ObjectURL)
+  abrirAdjunto: async (ticketId, adjuntoId = null) => {
     // La pestaña se abre antes del await para que el navegador no la bloquee como popup.
     const ventana = window.open("", "_blank");
+    const path =
+      adjuntoId != null
+        ? `tickets/${ticketId}/adjuntos/${adjuntoId}/`
+        : `tickets/${ticketId}/adjunto/`;
     try {
-      const response = await authFetch(`tickets/${ticketId}/adjunto/`);
+      const response = await authFetch(path);
       if (!response.ok) throw new Error("No se pudo abrir el adjunto");
       const url = URL.createObjectURL(await response.blob());
       if (ventana) ventana.location.href = url;

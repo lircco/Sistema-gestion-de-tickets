@@ -1,8 +1,9 @@
 import React from "react";
-import { Paper, Stack, Typography, Chip, Box } from "@mui/material";
+import { Paper, Stack, Typography, Chip } from "@mui/material";
 import { AttachFileOutlined } from "@mui/icons-material";
 import { StatusBadge, PriorityBadge } from "./Badges";
 import { api } from "../../lib/api";
+import { getTicketAdjuntos } from "../../lib/adjuntos";
 
 export default function TicketMobileCard({
   ticket,
@@ -15,11 +16,8 @@ export default function TicketMobileCard({
   showArea = false,
   showSender = false,
 }) {
-  const hasAttachment =
-    showAttachment &&
-    ticket.archivo_adjunto &&
-    ticket.archivo_adjunto !== "null" &&
-    ticket.archivo_adjunto !== "";
+  const adjuntos = showAttachment ? getTicketAdjuntos(ticket) : [];
+  const hasAttachment = adjuntos.length > 0;
 
   return (
     <Paper
@@ -93,19 +91,24 @@ export default function TicketMobileCard({
         )}
 
         {hasAttachment && (
-          <Box>
-            <Chip
-              size="small"
-              clickable
-              onClick={(e) => {
-                e.stopPropagation();
-                api.abrirAdjunto(ticket.id).catch(() => alert("No se pudo abrir el adjunto."));
-              }}
-              icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
-              label="Ver adjunto"
-              sx={{ fontSize: 11, maxWidth: "100%" }}
-            />
-          </Box>
+          <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5 }}>
+            {adjuntos.map((adj, idx) => (
+              <Chip
+                key={adj.id ?? `legacy-${idx}`}
+                size="small"
+                clickable
+                onClick={(e) => {
+                  e.stopPropagation();
+                  api
+                    .abrirAdjunto(ticket.id, adj.id)
+                    .catch(() => alert("No se pudo abrir el adjunto."));
+                }}
+                icon={<AttachFileOutlined sx={{ fontSize: 14 }} />}
+                label={adj.nombre_original || "Ver adjunto"}
+                sx={{ fontSize: 11, maxWidth: "100%" }}
+              />
+            ))}
+          </Stack>
         )}
 
         <Stack

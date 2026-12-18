@@ -57,6 +57,7 @@ services:
       LETSENCRYPT_EMAIL: lirccoweb@gmail.com 
     volumes:
       - ./backend/media:/app/media
+      - ./backend/private_media:/app/private_media
     expose:
       - "8000"
     networks:
