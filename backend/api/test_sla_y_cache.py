@@ -236,3 +236,29 @@ class SlaYCacheChecksTests(SimpleTestCase):
     def test_advierte_locmem_en_produccion(self):
         ids = [m.id for m in check_sla_and_cache_settings(None)]
         self.assertIn("api.W020", ids)
+
+
+    def test_variables_de_entorno_vacias_usan_defaults_seguros(self):
+        script = (
+            "from django.conf import settings as s; "
+            "print(s.PRIVATE_MEDIA_ROOT.name, s.SLA_HORAS_POR_PRIORIDAD['ALTA'], "
+            "s.JWT_ACCESS_TOKEN_MINUTES, s.JWT_AUTH_COOKIE_SAMESITE)"
+        )
+        env = {
+            **os.environ,
+            "DJANGO_SETTINGS_MODULE": "config.settings",
+            "DJANGO_SECRET_KEY": "x",
+            "PRIVATE_MEDIA_ROOT": "",
+            "SLA_HOURS_ALTA": "",
+            "JWT_ACCESS_TOKEN_MINUTES": "",
+            "JWT_AUTH_COOKIE_SAMESITE": "",
+        }
+        salida = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=BACKEND_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(salida.stdout.strip(), "private_media 24 15 Lax")
