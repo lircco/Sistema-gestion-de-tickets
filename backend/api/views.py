@@ -9,12 +9,17 @@ from django.core.mail import send_mail
 from django.db import models
 from django.db.models import Count
 from django.http import FileResponse, Http404
+from django.middleware.csrf import get_token as get_csrf_token
 from rest_framework import viewsets, mixins, filters, permissions, status
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from .auth import clear_jwt_cookies, enforce_csrf, set_jwt_cookies
 from .models import Ticket, Usuario, Area, Categoria, Respuesta, Notificacion, Articulo
 from .serializers import (
     TicketSerializer, RegistroSerializer, AreaSerializer, CategoriaSerializer,
@@ -282,6 +287,8 @@ class UsuarioActualView(APIView):
     MAX_FOTO_BYTES = 5 * 1024 * 1024
 
     def get(self, request):
+        # Asegura que el navegador reciba la cookie csrftoken para mutaciones autenticadas por cookie.
+        get_csrf_token(request)
         usuario = request.user
         foto_url = None
         if usuario.foto_perfil:
@@ -366,7 +373,62 @@ class UsuarioActualView(APIView):
         }, status=status.HTTP_200_OK)
 
 
+class CookieTokenObtainPairView(TokenObtainPairView):
+    """Emite JWT y los entrega además en cookies HttpOnly seguras."""
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        if response.status_code == status.HTTP_200_OK:
+            access = response.data.get("access")
+            refresh = response.data.get("refresh")
+            if access:
+                set_jwt_cookies(response, access, refresh)
+                get_csrf_token(request)
+        return response
+
+
+class CookieTokenRefreshView(TokenRefreshView):
+    """Renueva el access token leyendo el refresh desde el body o la cookie HttpOnly."""
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        refresh_cookie_name = getattr(settings, "JWT_AUTH_REFRESH_COOKIE", "refresh_token")
+        from_cookie = not request.data.get("refresh")
+        raw_refresh = request.data.get("refresh") or request.COOKIES.get(refresh_cookie_name)
+
+        if from_cookie and raw_refresh:
+            enforce_csrf(request)
+
+        if not raw_refresh:
+            response = Response(
+                {"detail": "No se proporcionó un token de refresco.", "code": "token_not_valid"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            clear_jwt_cookies(response)
+            return response
+
+        serializer = self.get_serializer(data={"refresh": raw_refresh})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, InvalidToken) as exc:
+            response = Response(
+                {"detail": str(exc), "code": "token_not_valid"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+            if from_cookie:
+                clear_jwt_cookies(response)
+            return response
+
+        data = serializer.validated_data
+        response = Response(data, status=status.HTTP_200_OK)
+        set_jwt_cookies(response, data.get("access"), data.get("refresh"))
+        get_csrf_token(request)
+        return response
+
+
 class LoginView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -374,16 +436,33 @@ class LoginView(APIView):
         user = authenticate(request, username=request.data.get('username'), password=request.data.get('password'))
         if user:
             login(request, user)
-            return Response(UsuarioSerializer(user).data)
+            response = Response(UsuarioSerializer(user).data)
+            refresh = RefreshToken.for_user(user)
+            set_jwt_cookies(response, refresh.access_token, refresh)
+            get_csrf_token(request)
+            return response
         return Response({'error': 'Credenciales inválidas'}, status=status.HTTP_401_UNAUTHORIZED)
 
 
 class LogoutView(APIView):
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
+        refresh_cookie_name = getattr(settings, "JWT_AUTH_REFRESH_COOKIE", "refresh_token")
+        from_cookie = not request.data.get("refresh")
+        raw_refresh = request.data.get("refresh") or request.COOKIES.get(refresh_cookie_name)
+        if from_cookie and (raw_refresh or request.COOKIES.get(getattr(settings, "JWT_AUTH_COOKIE", "access_token"))):
+            enforce_csrf(request)
+        if raw_refresh:
+            try:
+                RefreshToken(raw_refresh).blacklist()
+            except TokenError:
+                pass
         logout(request)
-        return Response({'message': 'Sesión cerrada correctamente'})
+        response = Response({'message': 'Sesión cerrada correctamente'})
+        clear_jwt_cookies(response)
+        return response
 
 
 # --- VISTA DE RECUPERACIÓN DE CONTRASEÑA ---
