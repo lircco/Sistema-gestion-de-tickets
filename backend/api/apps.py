@@ -7,5 +7,6 @@ class ApiConfig(AppConfig):
     name = 'api'
 
     def ready(self):
+        import api.checks  # noqa: F401 - Registra system checks de seguridad
         import api.models  # This imports and registers the signals
         import api.signals

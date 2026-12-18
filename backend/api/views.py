@@ -211,7 +211,8 @@ class TicketViewSet(viewsets.ModelViewSet):
         return Response(RespuestaSerializer(respuesta).data, status=status.HTTP_201_CREATED)
 
     def _servir_archivo_adjunto(self, archivo_field, nombre_original=None):
-        nombre = os.path.basename(nombre_original or archivo_field.name)
+        nombre_crudo = os.path.basename((nombre_original or archivo_field.name).replace('\\', '/'))
+        nombre = ''.join(ch for ch in nombre_crudo if ch >= ' ' and ch not in {'"', '\r', '\n', '\x00'}) or 'adjunto'
         content_type, _ = mimetypes.guess_type(nombre)
         # Bloqueamos cualquier tipo activo o ejecutable por defensa en profundidad.
         if not content_type or content_type in ('image/svg+xml', 'text/html', 'application/javascript'):

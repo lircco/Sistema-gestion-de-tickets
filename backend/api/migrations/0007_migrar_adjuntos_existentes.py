@@ -19,12 +19,18 @@ def migrar_adjuntos_a_modelo(apps, schema_editor):
         if AdjuntoTicket.objects.filter(ticket=ticket).exists():
             continue
 
-        rel_name = ticket.archivo_adjunto.name
+        rel_name = ticket.archivo_adjunto.name.replace("\\", "/").lstrip("/")
         nombre_original = os.path.basename(rel_name) or "adjunto"
         tamano = 0
 
-        origen = os.path.join(media_root, rel_name)
-        destino = os.path.join(private_root, rel_name)
+        origen = os.path.normpath(os.path.join(media_root, rel_name))
+        destino = os.path.normpath(os.path.join(private_root, rel_name))
+        media_root_abs = os.path.abspath(media_root)
+        private_root_abs = os.path.abspath(private_root)
+        if not os.path.abspath(origen).startswith(media_root_abs + os.sep):
+            continue
+        if not os.path.abspath(destino).startswith(private_root_abs + os.sep):
+            continue
         if os.path.isfile(origen):
             os.makedirs(os.path.dirname(destino), exist_ok=True)
             if not os.path.exists(destino):

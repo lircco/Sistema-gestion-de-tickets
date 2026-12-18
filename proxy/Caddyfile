@@ -5,8 +5,15 @@
 	handle /api/* {
 		reverse_proxy app2-backend:8000
 	}
-	handle /media/* {
+	# Solo fotos de perfil son públicas; los adjuntos de tickets se sirven autenticados vía /api/
+	handle /media/perfiles/* {
 		reverse_proxy app2-backend:8000
+	}
+	handle /media/* {
+		respond "Not Found" 404
+	}
+	handle /private_media/* {
+		respond "Not Found" 404
 	}
 	handle {
 		reverse_proxy app2-frontend:80
@@ -15,7 +22,15 @@
 
 # 2. Backend API en subdominio (ej: api.ingenieriacomputacion.com.ar)
 {$DOMAIN_BACKEND:http://localhost:8000} {
-	reverse_proxy app2-backend:8000
+	handle /media/tickets/* {
+		respond "Not Found" 404
+	}
+	handle /private_media/* {
+		respond "Not Found" 404
+	}
+	handle {
+		reverse_proxy app2-backend:8000
+	}
 }
 
 # 3. Fallback para acceso directo por HTTP (IP pública, localhost)
@@ -23,8 +38,14 @@ http:// {
 	handle /api/* {
 		reverse_proxy app2-backend:8000
 	}
-	handle /media/* {
+	handle /media/perfiles/* {
 		reverse_proxy app2-backend:8000
+	}
+	handle /media/* {
+		respond "Not Found" 404
+	}
+	handle /private_media/* {
+		respond "Not Found" 404
 	}
 	handle {
 		reverse_proxy app2-frontend:80
@@ -33,7 +54,15 @@ http:// {
 
 # 4. Acceso directo por puerto 8000 (Backend API)
 :8000 {
-	reverse_proxy app2-backend:8000
+	handle /media/tickets/* {
+		respond "Not Found" 404
+	}
+	handle /private_media/* {
+		respond "Not Found" 404
+	}
+	handle {
+		reverse_proxy app2-backend:8000
+	}
 }
 
 # 5. Acceso directo por puerto 8081 (Adminer DB)

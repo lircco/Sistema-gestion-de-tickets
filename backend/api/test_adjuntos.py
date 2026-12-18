@@ -1,13 +1,16 @@
+import importlib
 import os
 import shutil
 import tempfile
 
+from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from api.checks import check_private_media_isolation
 from api.models import AdjuntoTicket, Area, Categoria, Ticket, Usuario
 
 MEDIA_TEMPORAL = tempfile.mkdtemp()
@@ -194,3 +197,111 @@ class DescargaAdjuntoTests(APITestCase):
             f"/internal-private-media/{self.adjunto_2.archivo.name}",
         )
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+
+
+    def test_rechaza_svg_o_html_disfrazado_como_png_y_magic_bytes_invalidos(self):
+        self.client.force_authenticate(self.alumno)
+        area = self.ticket.area_responsable
+        categoria = self.ticket.categoria
+        for nombre, contenido, mime in (
+            ("disfraz.png", b"<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>", "image/png"),
+            ("pagina.jpg", b"<!DOCTYPE html><html><script>alert(1)</script></html>", "image/jpeg"),
+            ("falso.pdf", b"esto no es un pdf real", "application/pdf"),
+        ):
+            res = self.client.post(
+                reverse("ticket-list"),
+                {
+                    "titulo": "Intento polyglot",
+                    "descripcion": "d",
+                    "area_responsable": area.id,
+                    "categoria": categoria.id,
+                    "adjuntos": [SimpleUploadedFile(nombre, contenido, content_type=mime)],
+                },
+                format="multipart",
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST, nombre)
+            self.assertIn("adjuntos", res.data)
+
+    def test_media_perfiles_es_publico_pero_media_tickets_y_traversal_bloqueados(self):
+        # Foto de perfil sí se sirve bajo /media/perfiles/
+        perfil_dir = os.path.join(MEDIA_TEMPORAL, "perfiles")
+        os.makedirs(perfil_dir, exist_ok=True)
+        with open(os.path.join(perfil_dir, "avatar.png"), "wb") as f:
+            f.write(PNG_1x1)
+
+        # Aunque exista un archivo heredado bajo media/tickets/adjuntos/, /media/ lo bloquea
+        legacy_dir = os.path.join(MEDIA_TEMPORAL, "tickets", "adjuntos")
+        os.makedirs(legacy_dir, exist_ok=True)
+        with open(os.path.join(legacy_dir, "heredado.png"), "wb") as f:
+            f.write(PNG_1x1)
+
+        self.client.force_authenticate(None)
+        res_perfil = self.client.get("/media/perfiles/avatar.png")
+        self.assertEqual(res_perfil.status_code, status.HTTP_200_OK)
+        res_perfil.close()
+
+        self.assertEqual(
+            self.client.get("/media/tickets/adjuntos/heredado.png").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertIn(
+            self.client.get("/media/perfiles/../tickets/adjuntos/heredado.png").status_code,
+            (status.HTTP_400_BAD_REQUEST, status.HTTP_404_NOT_FOUND),
+        )
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL, PRIVATE_MEDIA_ROOT=PRIVATE_MEDIA_TEMPORAL)
+class MigracionAdjuntosLegadosTests(APITestCase):
+    def setUp(self):
+        self.area = Area.objects.create(nombre="Soporte")
+        self.categoria = Categoria.objects.create(nombre="General")
+        self.alumno = Usuario.objects.create_user(username="alumno_mig", password="x")
+
+    def test_migracion_datos_copia_adjuntos_legados_a_storage_privado_y_es_idempotente(self):
+        ticket = Ticket.objects.create(
+            titulo="Ticket legado",
+            descripcion="d",
+            creado_por=self.alumno,
+            area_responsable=self.area,
+            categoria=self.categoria,
+            archivo_adjunto=SimpleUploadedFile("legado.png", PNG_1x1, content_type="image/png"),
+        )
+        self.assertEqual(AdjuntoTicket.objects.filter(ticket=ticket).count(), 0)
+
+        mig_module = importlib.import_module("api.migrations.0007_migrar_adjuntos_existentes")
+        mig_module.migrar_adjuntos_a_modelo(apps, None)
+
+        adjuntos = list(AdjuntoTicket.objects.filter(ticket=ticket))
+        self.assertEqual(len(adjuntos), 1)
+        self.assertEqual(adjuntos[0].tamano, len(PNG_1x1))
+        self.assertTrue(
+            os.path.isfile(os.path.join(PRIVATE_MEDIA_TEMPORAL, adjuntos[0].archivo.name))
+        )
+
+        # Idempotencia: correr la migración otra vez no duplica filas.
+        mig_module.migrar_adjuntos_a_modelo(apps, None)
+        self.assertEqual(AdjuntoTicket.objects.filter(ticket=ticket).count(), 1)
+
+        # El adjunto migrado se descarga autenticado por API y está bloqueado por /media/.
+        self.client.force_authenticate(self.alumno)
+        url = reverse("ticket-adjunto-detalle", args=[ticket.id, adjuntos[0].id])
+        res = self.client.get(url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(b"".join(res.streaming_content), PNG_1x1)
+
+        self.client.force_authenticate(None)
+        self.assertEqual(
+            self.client.get(f"/media/{ticket.archivo_adjunto.name}").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+
+
+class PrivateMediaChecksTests(SimpleTestCase):
+    @override_settings(MEDIA_ROOT="/tmp/app_media", PRIVATE_MEDIA_ROOT="/tmp/app_media/privado")
+    def test_detecta_private_media_dentro_de_media_root(self):
+        ids = [m.id for m in check_private_media_isolation(None)]
+        self.assertIn("api.E010", ids)
+
+    @override_settings(MEDIA_ROOT="/tmp/app_media", PRIVATE_MEDIA_ROOT="/tmp/app_private_media")
+    def test_acepta_directorios_separados(self):
+        self.assertEqual(check_private_media_isolation(None), [])

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.conf import settings
@@ -9,6 +11,12 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+
+
+def servir_media_perfiles(request, path):
+    """Sirve únicamente fotos de perfil públicas desde MEDIA_ROOT/perfiles."""
+    return serve(request, path, document_root=Path(settings.MEDIA_ROOT) / 'perfiles')
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -22,7 +30,7 @@ urlpatterns = [
     path('api-auth/', include('rest_framework.urls')),
 
     # Servir únicamente archivos públicos de perfiles (los adjuntos de tickets son privados vía API JWT)
-    re_path(r'^media/perfiles/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT / 'perfiles'}),
+    re_path(r'^media/perfiles/(?P<path>.*)$', servir_media_perfiles),
 ]
 
 if settings.DEBUG:

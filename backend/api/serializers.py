@@ -137,10 +137,31 @@ class TicketSerializer(serializers.ModelSerializer):
         return obj.creado_por.foto_perfil.url
 
     # Mismas reglas que el frontend (imágenes o PDF, hasta 5 MB, máx. 5 archivos).
-    # SVG queda explícitamente bloqueado: puede contener scripts (XSS).
+    # SVG queda explícitamente bloqueado por extensión, MIME y contenido (anti-XSS).
     EXTENSIONES_ADJUNTO = {'.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp'}
     MAX_ADJUNTO_BYTES = 5 * 1024 * 1024
     MAX_ADJUNTOS_POR_TICKET = 5
+    FIRMAS_PELIGROSAS = (b'<svg', b'<?xml', b'<!doctype html', b'<html', b'<script')
+
+    @classmethod
+    def _sanitizar_nombre_archivo(cls, nombre_crudo):
+        base = os.path.basename(str(nombre_crudo or 'adjunto').replace('\\', '/'))
+        limpio = ''.join(ch for ch in base if ch >= ' ' and ch not in {'"', '\r', '\n', '\x00'})
+        return (limpio or 'adjunto')[:255]
+
+    @classmethod
+    def _validar_firma_binaria(cls, ext, cabecera):
+        if ext == '.pdf':
+            return cabecera.startswith(b'%PDF-')
+        if ext == '.png':
+            return cabecera.startswith(b'\x89PNG\r\n\x1a\n')
+        if ext in ('.jpg', '.jpeg'):
+            return cabecera.startswith(b'\xff\xd8\xff')
+        if ext == '.gif':
+            return cabecera.startswith((b'GIF87a', b'GIF89a'))
+        if ext == '.webp':
+            return len(cabecera) >= 12 and cabecera[:4] == b'RIFF' and cabecera[8:12] == b'WEBP'
+        return False
 
     @classmethod
     def _validar_archivo_adjunto(cls, archivo):
@@ -148,10 +169,29 @@ class TicketSerializer(serializers.ModelSerializer):
         content_type = (getattr(archivo, 'content_type', '') or '').lower()
         if nombre.endswith('.svg') or 'svg' in content_type:
             raise serializers.ValidationError('Los archivos SVG están bloqueados por seguridad.')
-        if not nombre.endswith(tuple(cls.EXTENSIONES_ADJUNTO)):
+        _, ext = os.path.splitext(nombre)
+        if ext not in cls.EXTENSIONES_ADJUNTO:
             raise serializers.ValidationError('Solo se permiten imágenes (PNG, JPG, GIF, WEBP) o PDF.')
         if archivo.size > cls.MAX_ADJUNTO_BYTES:
             raise serializers.ValidationError('El archivo supera el límite de 5 MB.')
+
+        # Validación de contenido (magic bytes + bloqueo de SVG/HTML disfrazados).
+        pos = archivo.tell() if hasattr(archivo, 'tell') else 0
+        try:
+            cabecera = archivo.read(1024)
+        finally:
+            if hasattr(archivo, 'seek'):
+                archivo.seek(pos)
+
+        if not cabecera:
+            raise serializers.ValidationError('El archivo adjunto está vacío.')
+        cabecera_lower = cabecera.lstrip().lower()
+        if any(firma in cabecera_lower for firma in cls.FIRMAS_PELIGROSAS):
+            raise serializers.ValidationError('El contenido del archivo está bloqueado por seguridad.')
+        if not cls._validar_firma_binaria(ext, cabecera):
+            raise serializers.ValidationError(
+                'El contenido del archivo no coincide con una imagen permitida ni un PDF válido.'
+            )
         return archivo
 
     def validate_archivo_adjunto(self, archivo):
@@ -201,7 +241,7 @@ class TicketSerializer(serializers.ModelSerializer):
             AdjuntoTicket.objects.create(
                 ticket=ticket,
                 archivo=archivo,
-                nombre_original=os.path.basename(archivo.name)[:255],
+                nombre_original=self._sanitizar_nombre_archivo(archivo.name),
                 tamano=getattr(archivo, 'size', 0) or 0,
             )
         return ticket
