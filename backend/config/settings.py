@@ -29,9 +29,14 @@ if not SECRET_KEY:
         )
     SECRET_KEY = "django-insecure-solo-para-desarrollo-local"
 
-ALLOWED_HOSTS = os.environ.get(
-    "DJANGO_ALLOWED_HOSTS", "api.app2.academia.ar,127.0.0.1,localhost"
-).split(",")
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in (
+        os.environ.get("DJANGO_ALLOWED_HOSTS")
+        or "ingenieriacomputacion.com.ar,api.ingenieriacomputacion.com.ar,api.app2.academia.ar,127.0.0.1,localhost"
+    ).split(",")
+    if h.strip()
+]
 
 
 # Application definition
@@ -156,7 +161,7 @@ CORS_ALLOWED_ORIGINS = [
     o.strip()
     for o in (
         os.environ.get("CORS_ALLOWED_ORIGINS")
-        or "http://localhost:5173,https://app2.academia.ar"
+        or "http://localhost:5173,https://ingenieriacomputacion.com.ar,https://app2.academia.ar"
     ).split(",")
     if o.strip()
 ]
@@ -167,7 +172,7 @@ CSRF_TRUSTED_ORIGINS = [
     o.strip()
     for o in (
         os.environ.get("CSRF_TRUSTED_ORIGINS")
-        or "http://localhost:5173,https://app2.academia.ar,https://api.app2.academia.ar"
+        or "http://localhost:5173,https://ingenieriacomputacion.com.ar,https://api.ingenieriacomputacion.com.ar,https://app2.academia.ar,https://api.app2.academia.ar"
     ).split(",")
     if o.strip()
 ]
